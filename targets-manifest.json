@@ -1,0 +1,37 @@
+{
+  "pinned_at": "2026-12-21T02:55:00+08:00",
+  "pytest_version": "9.2.0",
+  "python_venv": "${LOCAL_PATH_1}",
+  "repos": {
+    "codex": {
+      "commit": "ad29dc197acc3e38c27f01969b6826214825e188",
+      "commit_date": "2026-12-20 09:47:47 +0000",
+      "note": "Sparse shallow checkout: codex-rs/{sandboxing,linux-sandbox,protocol,core/src,execpolicy}",
+      "path": "targets/codex",
+      "upstream": "https://github.com/openai/codex"
+    },
+    "gemini-cli": {
+      "commit": "84cf74b131c2fce9c57d6f7aa7fff2602149b146",
+      "commit_date": "2026-12-18 22:17:39 +0000",
+      "note": "Sparse shallow checkout: packages/core/src/{sandbox,policy}, packages/cli/src/utils",
+      "path": "targets/gemini-cli",
+      "upstream": "https://github.com/google-gemini/gemini-cli"
+    },
+    "openshell": {
+      "commit": "cc422a58be8d32c3909c9ac1679cb73506bd102e",
+      "commit_date": "2026-12-19 10:00:52 +0000",
+      "note": "Full shallow checkout: includes crates/openshell-sandbox (linux/landlock.rs), openshell-prover, openshell-prover-cli, openshell-policy-cedar-analysis",
+      "path": "targets/openshell",
+      "upstream": "https://github.com/ai-openshell/openshell"
+    },
+    "sandbox-runtime": {
+      "commit": "49abe53d05cc28c6de5cf9d556aa397598608ffd",
+      "commit_date": "2026-12-18 16:50:41 -0500",
+      "note": "v0.0.84 with pre-built dist/ and node_modules/; key files: src/sandbox/macos-sandbox-utils.ts, linux-sandbox-utils.ts, glob-pattern.ts, read-deny-glob.ts, sandbox-manager.ts",
+      "path": "targets/sandbox-runtime",
+      "upstream": "https://github.com/anthropics/sandbox-runtime"
+    }
+  },
+  "targets_root": "${LOCAL_PATH_2}",
+  "z3_version": "5.5.0"
+}

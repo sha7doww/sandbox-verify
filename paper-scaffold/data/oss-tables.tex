@@ -1,0 +1,71 @@
+\newcommand{\OssRepoCount}{30}
+\newcommand{\OssTotalFiles}{27,912}
+\newcommand{\OssTotalSymlinks}{61}
+\newcommand{\OssMaxDepth}{12}
+\newcommand{\OssReposWithEnv}{6}
+\newcommand{\OssEnvCount}{29}
+\newcommand{\OssReposWithDeepEnv}{4}
+\newcommand{\OssDeepEnvCount}{16}
+\newcommand{\OssDeepEnvShare}{55.2\%}
+\newcommand{\OssStdProtectedCount}{480}
+\newcommand{\OssBenignSourceCount}{360}
+\newcommand{\OssDSelMin}{6}
+\newcommand{\OssDSelMedian}{6}
+\newcommand{\OssDSelMax}{11}
+\newcommand{\OssResidualMin}{76}
+\newcommand{\OssResidualMedian}{85}
+\newcommand{\OssResidualMax}{157}
+\newcommand{\OssRealUpstreamAgents}{4}
+\newcommand{\OssCompilerPairs}{210}
+\newcommand{\OssLoweringComplete}{420}
+\newcommand{\OssLoweringProbes}{1,752,632}
+\newcommand{\OssLoweringMismatches}{0}
+\newcommand{\OssLandlockZeroGrowthLost}{100.0\%}
+\newcommand{\OssLandlockTopSplitSaved}{79.7\%}
+\newcommand{\OssLandlockMaxSplitSaved}{88.3\%}
+\newcommand{\OssLandlockIrreducibleLost}{11.7\%}
+\newcommand{\OssLandlockImmediateSiblingLost}{10.3\%}
+
+\begin{table}[t]
+\centering
+\caption{Real unmodified upstream compiler evaluation across 30 pinned OSS repositories (27,912 regular files, 61 symlinks, max depth 12; 29 .env* files with 16/29 (55.2\%) at depth >= 4 across 4 repos; selector depth D in [6, 11] med 6, Myhill-Nerode states R in [76, 157] med 85). Proj. counts projected-out non-FS rules/mounts (0 dropped FS rules). .env W and Std W show writes blocked before->after hardening over 29 .env* and 480 standard-protected files; Benign R/W shows preserved read/write rates over 360 sampled source files; Val. (Diff) reports COMPLETE AST->IR lowerings and probe mismatches (1,752,632 total probes, 0 mismatches). Dynamic gaps closed: gemini-cli/bwrap left 16/29 deep .env* unmasked (GEM-3) and the remainder writable (GEM-4); sandbox-runtime/SBPL left 44/44 nested .env ancestor dirs unpinned (SRT-1/2) and omitted fcntl 80/110 on 30/30 repos (gemini-cli/SBPL: 30/30); all 210/210 hardened pairs are idempotent and round-trip.}
+\label{tab:oss-compilers}
+\ifdefined\Description
+\Description{Real unmodified upstream compiler evaluation across 30 pinned OSS repositories (27,912 regular files, 61 symlinks, max depth 12; 29 .env* files with 16/29 (55.2\%) at depth >= 4 across 4 repos; selector depth D in [6, 11] med 6, Myhill-Nerode states R in [76, 157] med 85). Proj. counts projected-out non-FS rules/mounts (0 dropped FS rules). .env W and Std W show writes blocked before->after hardening over 29 .env* and 480 standard-protected files; Benign R/W shows preserved read/write rates over 360 sampled source files; Val. (Diff) reports COMPLETE AST->IR lowerings and probe mismatches (1,752,632 total probes, 0 mismatches). Dynamic gaps closed: gemini-cli/bwrap left 16/29 deep .env* unmasked (GEM-3) and the remainder writable (GEM-4); sandbox-runtime/SBPL left 44/44 nested .env ancestor dirs unpinned (SRT-1/2) and omitted fcntl 80/110 on 30/30 repos (gemini-cli/SBPL: 30/30); all 210/210 hardened pairs are idempotent and round-trip.}
+\fi
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Compiler / Backend & Proj. & Rules (B->A) & .env W (B->A) & Std W (B->A) & Benign R/W & Val. (Diff) \\
+\midrule
+sandbox-runtime / SBPL & 720 & 330->750 & 29->29/29 & 480->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+sandbox-runtime / bwrap & 533 & 187->260 & 0->29/29 & 451->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+gemini-cli / SBPL & 540 & 570->1050 & 0->29/29 & 451->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+gemini-cli / bwrap & 121 & 104->224 & 0->29/29 & 451->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+codex / SBPL & 960 & 630->990 & 29->29/29 & 480->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+codex / bwrap & 779 & 154->258 & 29->29/29 & 480->480/480 & 100.0\% / 100.0\% & 60/60 (0) \\
+openshell / Landlock & 0 & 150->150 & 0->29/29 & 0->480/480 & 100.0\% / 0.0\% & 60/60 (0) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Landlock Theorem 7.24 collateral-cost decomposition on real openshell ABI v3 policies across 30 OSS repositories (360 sampled benign source files). Single-root zero-growth tightening (H-LL-2 on /ws) trades all benign writes for 0 extra rules; splitting clean source subtrees recovers 318/360 (88.3\%) benign writes while keeping 100\% protected-write and missing-create blocking, isolating an irreducible directory-rule lower bound of 42/360 (11.7\%): 37/360 (10.3\%) share an immediate parent directory directly with a protected or missing leaf (e.g., /ws with .env/.mcp.json) and 5/360 (1.4\%) reside directly inside an ancestor directory of a deeper protected leaf.}
+\label{tab:oss-landlock-thm724}
+\ifdefined\Description
+\Description{Landlock Theorem 7.24 collateral-cost decomposition on real openshell ABI v3 policies across 30 OSS repositories (360 sampled benign source files). Single-root zero-growth tightening (H-LL-2 on /ws) trades all benign writes for 0 extra rules; splitting clean source subtrees recovers 318/360 (88.3\%) benign writes while keeping 100\% protected-write and missing-create blocking, isolating an irreducible directory-rule lower bound of 42/360 (11.7\%): 37/360 (10.3\%) share an immediate parent directory directly with a protected or missing leaf (e.g., /ws with .env/.mcp.json) and 5/360 (1.4\%) reside directly inside an ancestor directory of a deeper protected leaf.}
+\fi
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Landlock Strategy & Extra Rules & Std W Blk. & Create Blk. & Benign R & Writes Saved & Writes Lost \\
+\midrule
+Single-root zero-growth (H-LL-2 on /ws) & 0 & 480/480 (100.0\%) & 119/119 (100.0\%) & 100.0\% & 0/360 (0.0\%) & 360/360 (100.0\%) \\
+Top-level clean-dir split & +246 & 480/480 (100.0\%) & 119/119 (100.0\%) & 100.0\% & 287/360 (79.7\%) & 73/360 (20.3\%) \\
+Maximal clean-subtree split (Thm. 7.24 bound) & +953 & 480/480 (100.0\%) & 119/119 (100.0\%) & 100.0\% & 318/360 (88.3\%) & 42/360 (11.7\%) \\
+\bottomrule
+\end{tabular}
+\end{table}

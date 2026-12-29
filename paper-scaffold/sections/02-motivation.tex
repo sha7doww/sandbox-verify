@@ -1,0 +1,93 @@
+\section{Motivating Examples}
+\label{sec:motivation}
+
+Consider a common workspace policy for an AI coding agent: allow edits
+to project source code and temporary files freely, but forbid any change
+to Git hooks, build scripts (\texttt{Makefile}), or secret environment
+files (\texttt{.env}). On the directory tree seen at startup, a sandbox
+compiler can emit rules that appear to protect every listed file. Once
+the command begins running, however, directory renaming and absent
+target paths expose failures that static policy inspection cannot see.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{figures/fig1-motivation.pdf}
+  \caption{Two verification challenges. (a)~Vacating an obstacle and
+    swapping an unpinned parent (\texttt{sub/}) bypasses Bubblewrap's
+    read-only \texttt{Makefile} mount unless \texttt{sub/} is pinned.
+    (b)~Guarding an absent \texttt{.env} leaves \texttt{app.py} writable
+    in Seatbelt and Bubblewrap, but forces Landlock directory rules to
+    lock \texttt{app/}.}
+  \label{fig:motivation}
+  \Description{Two-panel diagram: panel (a) depicts the four-step
+    parent-folder swap around a read-only mount versus parent pinning,
+    and panel (b) compares shield placement across Seatbelt, Bubblewrap,
+    and Landlock on an absent .env file beside app.py.}
+\end{figure}
+
+\subsection{Bypassing Static Guards by Moving Parent Folders}
+\label{sec:mot-relocation}
+
+ZTAC~\cite{ztac-arxiv-2026} reports directory-renaming bypasses in
+compiled macOS Seatbelt profiles, and we observe related
+ancestor-unpinned failures across both Seatbelt and Bubblewrap compilers
+in Section~\ref{sec:evaluation}. On macOS Seatbelt, an unmodified
+upstream compiler (\texttt{sandbox-runtime}) blocks direct writes to Git
+hooks, so editing a hook in place fails. Because the compiled profile
+forgets to forbid renaming the parent \texttt{.git} folder, a confined
+command can bypass it in three steps: move \texttt{.git} into a writable
+temporary folder where the path rule no longer matches, edit the hook
+there, and move \texttt{.git} back before exiting. When the sandbox
+terminates, the protected hook on the host disk has been silently
+modified.
+
+Linux Bubblewrap looks harder to trick because mounting a protected
+build file (\texttt{Makefile}) read-only blocks both direct edits and
+deleting the file itself. Yet Linux pins only the mounted file, not an
+unpinned parent folder above it. Figure~\ref{fig:motivation}(a) shows
+the four-step bypass that SandCert automatically uncovers across
+\texttt{sandbox-runtime}, \texttt{codex}, and \texttt{gemini-cli} and
+confirms on Linux~\LinuxRelease{}. When the parent folder \texttt{sub/}
+is unpinned beside a writable sibling folder \texttt{src/} whose staging
+slot is initially occupied, a confined command unlinks the obstacle
+inside \texttt{src/}, moves \texttt{sub/} (carrying the read-only mount
+with it) out of the way, slides \texttt{src/} into the vacated
+\texttt{sub/} name, and creates a fresh, attacker-controlled
+\texttt{Makefile} at the protected path. Adding an identity bind mount
+to pin \texttt{sub/} stops the folder move immediately. Because this
+swap requires four steps on that workspace, checking only one to three
+steps misses it completely, motivating our four-step completeness bound
+in Section~\ref{sec:completeness}.
+
+\subsection{Guarding Absent Files and Source-Level Blind Spots}
+\label{sec:mot-absent}
+
+A second challenge appears when a policy forbids creating a sensitive
+file that does not exist yet at startup, such as \texttt{.env}, while
+still allowing normal edits to a sibling source file \texttt{app.py} in
+the same folder. Figure~\ref{fig:motivation}(b) shows how this single
+requirement splits the three kernel mechanisms. Seatbelt profiles can
+filter mediated file operations by path and block \texttt{.env} directly
+without affecting \texttt{app.py}. Bubblewrap covers the missing path
+with a read-only placeholder mount and pins the parent folder, likewise
+keeping \texttt{app.py} writable. Landlock, however, anchors rules only
+to existing files or hierarchies opened at
+startup~\cite{landlock-article-2024,landlock-kernel-docs}. Because
+\texttt{.env} has no existing object to bind, an unmodified compiler
+(\texttt{openshell}) silently skips the missing path, leaving future
+creation of \texttt{.env} unrestricted. Blocking creation of
+\texttt{.env} safely in Landlock forces revoking file-creation rights on
+\texttt{app/} (blocking all new regular files there), and our
+directory-level hardener also withdraws write rights on \texttt{app/},
+blocking edits to existing sibling \texttt{app.py}.
+
+Checking only declarative policy containment before compilation misses
+both runtime folder swaps and compiler bugs. In
+\texttt{openshell}~\cite{openshell-2026,openshell-docs-2026}, for
+example, its boundary prover (\texttt{openshell-prover}) reports
+\texttt{within\_boundary} for an explicit empty filesystem policy
+checked against a restricted boundary, yet the unmodified compiler emits
+no Landlock ruleset at all (Table~\ref{tab:prover}). Similarly, startup scanners that walk only the
+top three directory levels omit deeper \texttt{.env} files even though
+the source policy forbids modifying them. Section~\ref{sec:semantics}
+formalizes all three mechanisms in one mutable-POSIX semantics.

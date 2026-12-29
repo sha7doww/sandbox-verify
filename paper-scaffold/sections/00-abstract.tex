@@ -1,0 +1,30 @@
+Coding agents confine untrusted commands by compiling a workspace policy
+into a macOS Seatbelt, Linux Bubblewrap, or Linux Landlock
+configuration. Because compilers inspect only a static directory
+snapshot at startup while running commands can rename directories and
+modify files, compiled rules can fail mid-execution. Existing tools
+check commands or source policies before compilation, missing defects in
+the compiled kernel configuration. We present SandCert, an automated
+verification and hardening framework unifying all three mechanisms over
+a mutable filesystem. Starting from a declarative policy, SandCert
+synthesizes a compact workspace by collapsing directories that the
+policy treats identically, and proves that single-target bypasses appear
+within four steps under checkable conditions. SandCert then repairs
+compiled artifacts with tightening-only passes proven safe across
+unbounded steps, while isolating why directory-level Landlock rules
+inevitably block sibling writes when guarding absent files.
+
+Across \NAutoloopAgents{} unmodified compilers (\texttt{sandbox-runtime},
+\texttt{codex}, \texttt{gemini-cli}, and \texttt{openshell}), SandCert
+automatically catches all \NAutoloopRawCounterexamples{} selected
+vulnerable policies with zero false alarms on
+\NAutoloopNegControlsTotal{} clean controls, hardening
+\NAutoloopHardenedUnsat{} to non-vacuous \texttt{UNSAT} and rejecting
+\NAutoloopRejected{} fail-closed. Across \NOssRepos{} open-source
+repositories, clean-subtree splitting lifts Landlock benign write
+retention from \NOssWritesKeptLandlock{} to \NOssLandlockMaxSplitSaved{},
+leaving an irreducible \NOssLandlockIrreducibleLost{} directory-rule
+loss. Its macOS and Linux oracle confirms all \NOssLiveCoreReal{} core
+real-compiler replays (covering every accepted fix before and after
+hardening) with \NLiveFalsePositiveRate{} replay failures and catches
+defects missed by source-level checking (\texttt{openshell-prover}).

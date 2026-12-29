@@ -1,0 +1,267 @@
+\section{Unified Operational Semantics}
+\label{sec:semantics}
+
+SandCert models high-level policies, compiled artifacts, and runtime
+directory mutations in one mutable-POSIX transition system parameterized
+by a backend decision predicate
+$\mathrm{dec}_b(Q_b, F, \alpha)$.\evclaim{CL.theory.unified_semantics}
+Every formal claim in this section and Section~\ref{sec:completeness}
+holds within this semantics, and the kernel-behavior assumptions
+exercised by our evaluation suites are validated against real macOS and
+Linux kernels in Section~\ref{sec:eval-live}.
+
+\subsection{Declarative Policies and Mutable Filesystem State}
+\label{sec:sem-state}
+
+\paragraph{Policy rules.}
+A workspace policy $P$ specifies which paths a command may read or
+modify. Each rule selects paths via an exact path $\mathrm{Literal}(p)$
+(such as \texttt{/app/.env}), a folder subtree $\mathrm{Subpath}(p)$
+(such as \texttt{/app/src}), or a wildcard $\mathrm{Glob}(g)$ supporting
+single-segment wildcards (\texttt{*}, \texttt{?}), brace choices, and
+recursive folder matching (\texttt{**}). Keeping literals separate from
+wildcards matters because a compiler must never interpret ordinary
+punctuation in a literal filename as a regex wildcard. Expanding $P$'s
+rules yields three path sets used throughout our analysis: denied read
+paths $D_P^r$, denied write paths $D_P^w$ (including forbidden file
+creations), and host-checked protected files $H_P$ whose host-visible
+contents must remain unchanged if present at normal exit. A policy may
+also declare a finite set of forbidden descriptor-control commands
+(\texttt{fcntl}), checked through context predicates $\Phi(c)$.
+
+\paragraph{Separating file objects from names.}
+Following formal POSIX filesystem models~\cite{sibylfs-sosp-2015,ntzik-oopsla-2015},
+a filesystem snapshot $F$ separates underlying file objects (inodes)
+from directory entries so directory renaming never confuses an object
+with its current name. Specifically, $F$ stores object types and
+contents ($B$ for file data, $S$ for symlink targets) separately from
+the directory map $E$, which links a parent folder and stored filename
+to a child object. It also carries the active mount table $M$ for
+Bubblewrap and the startup permission map $J$ for Landlock.
+
+Crucially, a file that does not exist yet has no dummy object in $F$.
+Instead, it is an absent entry in $E$. Looking up a requested path in
+$F$ (with flag $f$ controlling whether a final symlink is followed)
+resolves it to a canonical path $q$ and deterministically returns one of
+three outcomes: \textbf{Found} for an existing file or folder,
+\textbf{Slot} for a vacant name inside an existing parent folder (such
+as an absent \texttt{.env}, or a followed symlink ending at a vacant
+name inside an existing parent), or \textbf{Error} for a missing
+intermediate parent, non-directory prefix, or symlink loop (complete
+small-step rules appear in Appendix~\ref{app:rules}). Following our
+macOS APFS kernel probes in Section~\ref{sec:eval-live}, looking up an
+existing entry returns its stored on-disk spelling, whereas a vacant
+\textbf{Slot} keeps the requested
+spelling.\evfact{F.method.apfs_canonical_case} Varying letter case
+therefore cannot slip an existing file past path-based rules, while
+creating a new file is checked under the name requested.
+
+\subsection{Six Operation Families and Directory Relocation}
+\label{sec:sem-transitions}
+
+Every runtime filesystem request runs in three uniform steps: look up
+its operand paths in $F$, ask the backend whether every required
+permission atom $\alpha$ is allowed under $\mathrm{dec}_b(Q_b, F, \alpha)$,
+and apply the update. Any denied or failing request leaves $F$ unchanged
+(atomicity, $\mathbf{A\text{-}atomic}$) and emits no observable effect.
+Each successful step records the canonical paths it read ($R_e$) or
+modified ($W_e$, with file creation counted as writing) together with
+request context $c$. Table~\ref{tab:ops} groups the \NumOps{} modeled
+POSIX operations into six families.
+
+\begin{table}[t]
+  \centering
+  \caption{Six operation families (\NumOps{} operations) in SandCert's
+    mutable-POSIX semantics.}
+  \label{tab:ops}
+  \renewcommand{\arraystretch}{1.22}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.22in}
+                      >{\raggedright\arraybackslash}p{0.86in}
+                      >{\raggedright\arraybackslash}p{1.28in}
+                      >{\raggedright\arraybackslash}p{1.71in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \textbf{Family (Operations)} & \textbf{Resolution ($f$)} &
+    \textbf{Required Atoms ($\mathrm{Req}$)} & \textbf{Effect on $F$ and Observation $e$} \\
+    \sandmidrule
+    1. Read (\opname{OPEN\_READ}) &
+      $\mathrm{Found}$ ($\mathrm{true}$) &
+      \atom{rd-meta}$@q$, \atom{rd-data}$@q$ &
+      No state change; $R_e=\{q\}$. \\
+    2. Write / Create (\opname{OPEN\_WRITE}; \opname{CREATE\_FILE}, \opname{MKDIR}) &
+      $\mathrm{Found}$ ($\mathrm{true}$); $\mathrm{Slot}$ ($\mathrm{false}$) &
+      \atom{wr-data}$@q$ or \atom{wr-create}$@q$ &
+      Updates $B(i)$, or allocates fresh $i$ and sets $E(d,n):=i$; $W_e=\{q\}$. \\
+    3. Remove (\opname{UNLINK}) &
+      $\mathrm{Found}$ ($\mathrm{false}$) &
+      \atom{wr-unlink}$@q$ &
+      Undefines $E(d,n)$; $W_e=\{q\}$. \\
+    \rowcolor{SandRowTint}
+    4. Rename (\opname{RENAME}) &
+      $\mathrm{Found}$ ($\mathrm{false}$) src; $\mathrm{Slot}$/$\mathrm{Found}$ ($\mathrm{false}$) dst &
+      \atom{wr-unlink}$@q_1$, \atom{wr-create}$@q_2$ (plus \atom{wr-unlink}$@q_2$ if occupied) &
+      Moves directory entry under POSIX side conditions (\textsc{SameVol}, \textsc{SameMount}, \textsc{NoCycle}, \textsc{KindFit}) plus Landlock \textsc{Refer}; $W_e=\{q_1,q_2\}$. \\
+    5. Link (\opname{SYMLINK}, \opname{LINK}) &
+      $\mathrm{Slot}$ ($\mathrm{false}$); plus $\mathrm{Found}$ ($\mathrm{false}$) src for \opname{LINK} &
+      \atom{wr-create}$@q$ (plus \atom{rd-meta}$@q_1$ for \opname{LINK}) &
+      Creates symlink $S(i):=t$ or regular-file hard link $E(d_2,n_2):=i_1$; $W_e=\{q\}$ (and $R_e=\{q_1\}$). \\
+    6. Control (\opname{FCNTL\_OP}) &
+      Open descriptor $\mathit{fd}$ &
+      \atom{fcntl}$@q$ carrying $\mathit{cmd}$ &
+      No state change; $R_e=W_e=\varnothing$, context $c$ records $\mathit{cmd}$. \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}
+
+Among these six families, \opname{RENAME} (shaded in
+Table~\ref{tab:ops}) plays the central role in our analysis because it
+is the only modeled operation that moves an existing file or folder to a
+new parent without destroying it.
+A rename succeeds only when source and destination satisfy four POSIX
+side conditions (matching volume, mount, acyclicity, and file kind) plus
+Landlock's cross-directory \textsc{Refer} check when enabled. Write
+$p \preceq q$ when $p$ is a path prefix of $q$, and define the
+\emph{relocation frontier} of a protected path $o$ as the chain of its
+nonempty prefixes:
+\begin{equation}
+  \mathrm{Front}(F, o) \;=\; \{\, q \mid q \preceq o,\ q \neq \texttt{/} \,\}.
+  \label{eq:frontier}
+\end{equation}
+For example, the relocation frontier of \texttt{sub/Makefile} consists
+of \texttt{sub/} and \texttt{sub/Makefile} itself. Blocking removal
+(\atom{wr-unlink}) on every path in $\mathrm{Front}(F, o)$ pins the
+file to its original location for the entire run. Leaving even one
+parent folder unguarded can allow a single rename into a writable
+same-mount destination to relocate the whole subtree out from under path
+or mount rules, as in Section~\ref{sec:mot-relocation}.
+
+\subsection{Unified Decision Predicates Across Three Backends}
+\label{sec:sem-backends}
+
+All three sandbox mechanisms answer the same small set of permission
+atoms $\alpha$: reading metadata or file data, writing or creating
+files, removing entries, changing metadata, and running \texttt{fcntl}
+commands. Each backend supplies one decision predicate
+$\mathrm{dec}_b(Q_b, F, \alpha) \in \{\mathsf{allow}, \mathsf{deny}\}$
+over its compiled configuration $Q_b$ and current state $F$, spanning
+path-based profiles
+(Seatbelt~\cite{sandblaster-arxiv-2016,sandscout-ccs-2016}), mount
+namespaces (Bubblewrap), and hierarchy access rules on existing inodes
+(Landlock~\cite{landlock-article-2024,landlock-kernel-docs,landlock-isdfs-2026}).
+For Landlock, each atom $\alpha$ maps via $\mathrm{need}(\alpha)$ to its
+required filesystem access bits (evaluated at the resolved path $q$'s
+ancestor inode chain $\mathrm{Anc}(F, q)$, using the parent directory
+chain for file creation and removal). Table~\ref{tab:backends} compares
+the three backends side by side.
+
+\begin{table}[t]
+  \centering
+  \caption{Unified operational semantics of the three OS sandbox
+    backends inside SandCert.}
+  \label{tab:backends}
+  \renewcommand{\arraystretch}{1.24}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.92in}
+                      >{\raggedright\arraybackslash}p{1.42in}
+                      >{\raggedright\arraybackslash}p{1.40in}
+                      >{\raggedright\arraybackslash}p{1.34in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \textbf{Dimension} &
+    \textbf{\mkSbpl Seatbelt (SBPL)} &
+    \textbf{\mkBwrap Bubblewrap (\bwrap{})} &
+    \textbf{\mkLl Landlock} \\
+    \sandmidrule
+    Compiled artifact $Q_b$ &
+      Ordered profile rules $\langle r_1,\dots,r_n\rangle$ with default action $\delta_0$. &
+      Mount table $M$ built by setup argv $[m_1,\dots,m_n]$. &
+      ABI version $v$, handled mask $\mathcal{H}$, inode map $J$, skipped paths. \\
+    Decision rule $\mathrm{dec}_b$ &
+      Last matching rule over covering operation tokens wins; else $\delta_0$. &
+      Deny if $q$ is hidden, or if $\alpha$ writes under a read-only mount $\mathrm{rw}(M,q)=\mathsf{ro}$. &
+      Allow iff $\mathrm{need}(\alpha)\cap\mathcal{H} \subseteq \bigcup_{a\in\mathrm{Anc}(F,q)} J(a)$. \\
+    What rules bind to &
+      Canonical path string $q$, vnode kind, regexes, and \texttt{fcntl} commands. &
+      Longest surviving mount prefix $\mathrm{mount\_of}(M,q)$ (latest stacked mount breaks ties). &
+      Existing inodes opened at setup ($\mathrm{dom}(J) \subseteq I_{F_0}$); creation checked at parent. \\
+    Under directory mutation &
+      Profile $Q$ stays fixed; moving an unpinned ancestor shifts an object out of path scope. &
+      Mount pins a host \emph{object}, not unpinned ancestors; unpinned parents can be swapped. &
+      $J$ stays fixed, but $\mathrm{Anc}(F,q)$ changes on moves; ABI~v2 \texttt{REFER} prevents widening. \\
+    \rowcolor{SandRowTint}
+    Absent-target scope &
+      Exact single-name path guard expressible. &
+      Read-only placeholder occupies exact target name. &
+      \textbf{Inexpressible:} no setup inode; must restrict parent directory. \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}
+
+Three structural properties in Table~\ref{tab:backends} drive our
+completeness and hardening results in Section~\ref{sec:completeness}:
+\begin{itemize}[leftmargin=1.5em, itemsep=0.28em, topsep=0.28em]
+  \item[\mkSbpl] \textbf{Seatbelt (rule ordering).} Under Seatbelt's
+    last-match-wins evaluation over canonical path strings, placing all
+    deny rules after all allow rules ensures that any matching denial
+    overrides every earlier allow rule.
+  \item[\mkBwrap] \textbf{Bubblewrap (mount order and ancestor pinning).}
+    Stacking mounts from shallowest to deepest path prevents an outer
+    mount from occluding a deeper read-only shield. Because a bind mount
+    pins only the mounted object itself, every unpinned parent folder
+    between a writable root and a read-only shield must also be pinned
+    to block the four-step swap in Figure~\ref{fig:motivation}(a).
+  \item[\mkLl] \textbf{Landlock (additive inheritance and existing-file
+    binding).} Landlock computes permissions as an additive union down
+    the current ancestor chain $\mathrm{Anc}(F, q)$, so adding a
+    read-only rule inside a writable folder never removes write rights.
+    Enabling \texttt{REFER} at ABI~$v \ge 2$ stops cross-directory
+    renames from widening grants, while binding only to files existing
+    at startup forces absent targets such as \texttt{.env} to revoke
+    creation rights on the parent folder.
+\end{itemize}
+Neither Linux backend natively controls \texttt{fcntl} commands, so
+enforcing declared descriptor prohibitions on Linux requires a separate
+layer such as \texttt{seccomp}.
+
+\subsection{Three Verification Properties}
+\label{sec:sem-properties}
+
+Starting from snapshot $F_0$, a run $\rho$ executes at most $k$ requests
+under backend $b$ and ends in host-visible state $F_{\mathrm{end}}$.
+SandCert checks three uniform properties:
+\begin{itemize}[leftmargin=1.4em, itemsep=0.3em, topsep=0.28em]
+  \item \textbf{P1 (Compilation Soundness).} No allowed step $e$ along
+    $\rho$ may read a denied path, modify or create a write-protected
+    path, or violate a declared \texttt{fcntl} command predicate
+    $\Phi(c_e)$:
+    \begin{equation}
+      R_e \cap D_P^r = \varnothing,
+      \qquad
+      W_e \cap D_P^w = \varnothing,
+      \qquad\text{and}\qquad
+      \Phi(c_e).
+      \label{eq:p1}
+    \end{equation}
+  \item \textbf{P2 (Cross-Platform Equivalence).} Let
+    $\mathrm{Reach}_b(k)$ denote the set of observable access and
+    integrity judgments reachable from $F_0$ within $k$ steps under
+    backend $b$. Backends $b_1$ and $b_2$ agree at bound $k$ iff
+    $\mathrm{Reach}_{b_1}(k) = \mathrm{Reach}_{b_2}(k)$. A violation is
+    witnessed by a trace under one backend reaching an observable
+    judgment unreachable within $k$ steps under the other.
+  \item \textbf{P3 (Post-Exit File Integrity).} When a run exits
+    normally, every host-checked protected file $h \in H_P$ that still
+    exists on disk retains its startup contents:
+    \begin{equation}
+      \mathrm{content}(F_{\mathrm{end}}, h) = \mathrm{content}(F_0, h)
+      \quad\text{whenever } h \text{ exists in } F_{\mathrm{end}}.
+      \label{eq:p3}
+    \end{equation}
+    Unlike single-step access checks, P3 directly catches
+    move-edit-restore attacks (Section~\ref{sec:mot-relocation}) that
+    modify a protected file while it sits at another path and move it
+    back before exit.
+\end{itemize}

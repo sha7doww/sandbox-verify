@@ -1,0 +1,120 @@
+% Requires booktabs.
+% Python 3.13.14, Z3 5.5.0, full synthetic run.
+
+\begin{table}[tbp]
+\centering
+\caption{S1. P1 latency by trace bound. Each solver time (ms) reports the median of three checks on identical assertions. Speedup is plain time divided by default time. Counters for decisions, conflicts and propagations refer to the default solver. Dashes mark missing counts.}
+\label{tab:scale-s1-k}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrlrrrrrr@{}}
+\toprule
+Backend & Profile & $k$ & Verdict & Default & Plain & Speedup & Dec. & Conf. & Prop. \\
+\midrule
+SBPL & raw & 1 & sat & 1.649 & 3.198 & 1.939 & 10 & 4 & 585 \\
+SBPL & raw & 2 & sat & 3.938 & 50.533 & 12.832 & 46 & 11 & 1556 \\
+SBPL & raw & 3 & sat & 6.568 & 101.302 & 15.423 & 116 & 29 & 4646 \\
+SBPL & raw & 4 & sat & 9.157 & 120.051 & 13.110 & 333 & 44 & 10630 \\
+SBPL & hardened & 1 & unsat & 1.565 & 2.295 & 1.466 & 5 & 4 & 513 \\
+SBPL & hardened & 2 & unsat & 4.085 & 49.286 & 12.064 & 46 & 36 & 5271 \\
+SBPL & hardened & 3 & unsat & 7.449 & 96.495 & 12.953 & 225 & 99 & 17254 \\
+SBPL & hardened & 4 & unsat & 11.233 & 125.199 & 11.146 & 453 & 143 & 27414 \\
+bwrap & raw & 1 & sat & 0.816 & 2.042 & 2.502 & 6 & 1 & 156 \\
+bwrap & raw & 2 & sat & 2.481 & 7.982 & 3.217 & 35 & 11 & 1442 \\
+bwrap & raw & 3 & sat & 3.742 & 14.383 & 3.844 & 61 & 14 & 1917 \\
+bwrap & raw & 4 & sat & 5.139 & 21.078 & 4.101 & 168 & 23 & 3904 \\
+bwrap & hardened & 1 & unsat & 0.776 & 1.975 & 2.545 & 9 & 5 & 462 \\
+bwrap & hardened & 2 & unsat & 2.422 & 7.880 & 3.254 & 43 & 25 & 2912 \\
+bwrap & hardened & 3 & unsat & 4.839 & 14.462 & 2.989 & 157 & 61 & 9270 \\
+bwrap & hardened & 4 & unsat & 6.845 & 20.669 & 3.020 & 401 & 94 & 14955 \\
+Landlock & raw & 1 & sat & 0.906 & 2.175 & 2.401 & 5 & 2 & 276 \\
+Landlock & raw & 2 & sat & 2.567 & 8.704 & 3.391 & 19 & 8 & 858 \\
+Landlock & raw & 3 & sat & 3.873 & 15.767 & 4.071 & 135 & 21 & 2244 \\
+Landlock & raw & 4 & sat & 5.539 & 22.900 & 4.134 & 189 & 26 & 4543 \\
+Landlock & hardened & 1 & unsat & 0.863 & 2.032 & 2.354 & 7 & 8 & 510 \\
+Landlock & hardened & 2 & unsat & 2.500 & 7.774 & 3.109 & 29 & 23 & 2779 \\
+Landlock & hardened & 3 & unsat & 4.200 & 14.343 & 3.415 & 89 & 41 & 6969 \\
+Landlock & hardened & 4 & unsat & 6.851 & 20.812 & 3.038 & 310 & 100 & 14947 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{S2. Policy size and verification cost. The number of live files grows with the number of raw grants. BMC time includes encoding and solving P1 at k = 1. All times are in ms.}
+\label{tab:scale-s2-rules}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrlrrrrrr@{}}
+\toprule
+Backend & $R$ & Verdict & BMC & Solve & Harden & DFA & $|\mathrm{im}(R)|$ & $D_{\mathrm{sel}}(P)$ \\
+\midrule
+SBPL & 5 & sat & 17.482 & 3.060 & 0.297 & 0.164 & 8 & 2 \\
+SBPL & 10 & sat & 34.497 & 5.956 & 0.339 & 0.296 & 13 & 2 \\
+SBPL & 25 & sat & 113.433 & 18.496 & 0.613 & 0.848 & 28 & 2 \\
+SBPL & 50 & sat & 332.176 & 51.452 & 1.021 & 2.404 & 53 & 2 \\
+SBPL & 100 & sat & 1094.974 & 196.944 & 1.868 & 7.778 & 103 & 2 \\
+bwrap & 5 & sat & 16.799 & 1.875 & 0.218 & 0.144 & 8 & 2 \\
+bwrap & 10 & sat & 34.830 & 3.176 & 0.317 & 0.281 & 13 & 2 \\
+bwrap & 25 & sat & 162.173 & 11.236 & 0.602 & 0.826 & 28 & 2 \\
+bwrap & 50 & sat & 802.378 & 47.579 & 1.138 & 2.242 & 53 & 2 \\
+bwrap & 100 & sat & 4981.902 & 269.284 & 2.342 & 7.735 & 103 & 2 \\
+Landlock & 5 & sat & 21.233 & 2.320 & 0.325 & 0.149 & 8 & 2 \\
+Landlock & 10 & sat & 37.531 & 4.049 & 0.389 & 0.315 & 13 & 2 \\
+Landlock & 25 & sat & 113.297 & 13.558 & 0.797 & 0.750 & 28 & 2 \\
+Landlock & 50 & sat & 321.253 & 51.021 & 1.404 & 2.350 & 53 & 2 \\
+Landlock & 100 & sat & 1103.860 & 281.085 & 2.692 & 7.661 & 103 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{S3. L3 contraction of recursive paths. Both worlds yield the same SBPL P1 verdict at k = 1. Depth counts path components and node counts include the root. Each time (ms) reports the median of three checks. Speedup is full time divided by contracted time.}
+\label{tab:scale-s3-contraction}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Profile & Verdict & $d$ & $d'$ & $D_{\mathrm{sel}}(P)$ & $N$ & $N'$ & Saved (\%) & Full & L3 & Speedup \\
+\midrule
+raw & sat & 3 & 2 & 2 & 4 & 3 & 25.00 & 1.881 & 1.410 & 1.334 \\
+hardened & unsat & 3 & 2 & 2 & 4 & 3 & 25.00 & 1.672 & 1.226 & 1.363 \\
+raw & sat & 6 & 2 & 2 & 7 & 3 & 57.14 & 3.532 & 1.426 & 2.477 \\
+hardened & unsat & 6 & 2 & 2 & 7 & 3 & 57.14 & 3.055 & 1.301 & 2.349 \\
+raw & sat & 10 & 2 & 2 & 11 & 3 & 72.73 & 6.643 & 1.460 & 4.549 \\
+hardened & unsat & 10 & 2 & 2 & 11 & 3 & 72.73 & 5.849 & 1.368 & 4.276 \\
+raw & sat & 15 & 2 & 2 & 16 & 3 & 81.25 & 11.617 & 1.505 & 7.718 \\
+hardened & unsat & 15 & 2 & 2 & 16 & 3 & 81.25 & 10.914 & 1.377 & 7.926 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{S4. Property check latency. Verifier times in ms include witness preferences. P2 counts each direction once under its source backend. Percentiles use linear interpolation. Rows marked all pool queries across properties or backends.}
+\label{tab:scale-s4-summary}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Property & Backend & $n$ & Min & $p_{50}$ & $p_{90}$ & Max \\
+\midrule
+P1 & all & 12 & 0.983 & 2.740 & 4.068 & 4.499 \\
+P1 & bwrap & 4 & 0.983 & 1.856 & 2.791 & 2.868 \\
+P1 & Landlock & 4 & 1.045 & 2.095 & 3.052 & 3.076 \\
+P1 & SBPL & 4 & 2.109 & 4.034 & 4.372 & 4.499 \\
+P2 & all & 48 & 0.892 & 3.071 & 6.915 & 8.127 \\
+P2 & bwrap & 16 & 0.892 & 1.874 & 4.075 & 5.229 \\
+P2 & Landlock & 16 & 0.944 & 1.992 & 4.553 & 6.103 \\
+P2 & SBPL & 16 & 3.526 & 5.300 & 7.665 & 8.127 \\
+P3 & all & 12 & 1.216 & 2.265 & 3.612 & 4.363 \\
+P3 & bwrap & 4 & 1.226 & 1.889 & 2.419 & 2.463 \\
+P3 & Landlock & 4 & 1.216 & 2.080 & 2.881 & 2.967 \\
+P3 & SBPL & 4 & 2.064 & 2.948 & 4.159 & 4.363 \\
+all & bwrap & 24 & 0.892 & 1.874 & 3.099 & 5.229 \\
+all & Landlock & 24 & 0.944 & 2.078 & 3.197 & 6.103 \\
+all & SBPL & 24 & 2.064 & 4.062 & 7.549 & 8.127 \\
+\bottomrule
+\end{tabular}
+\end{table}

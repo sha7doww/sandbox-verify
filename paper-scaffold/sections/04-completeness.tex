@@ -1,0 +1,320 @@
+\section{Completeness Bounds and Monotone Hardening}
+\label{sec:completeness}
+
+Two formal questions govern whether verification and hardening deliver
+real guarantees over the semantics of Section~\ref{sec:semantics}.
+First, how many filesystem requests must a bounded model checker explore
+to catch any single-target bypass? Second, when can automatic hardening
+guarantee safety across \emph{all} finite trace lengths and targets, and
+where do OS mechanisms hit fundamental expressiveness limits?
+
+\subsection{Fixed-Directory Impossibility and Quotient Contraction}
+\label{sec:comp-quotient}
+
+On a fixed initial directory tree $F_0$, no constant request bound
+suffices across all policies and compilers. Consider the two-segment
+policy permitting writes under $\mathrm{Subpath}(\texttt{/ws})$ while
+forbidding $\mathrm{Glob}(\texttt{/**/.env})$, compiled by a backend
+that guards only paths up to depth $n$. Starting from an initially empty
+directory \texttt{/ws} (height 1), creating an unguarded \texttt{.env}
+at depth $n + 1$ fails with \textsc{enoent} until $n - 1$ additional
+nested parent directories exist. Because each \opname{MKDIR} request
+increases tree height by at most one (and no other operation deepens an
+empty folder chain), any shortest violating request sequence requires at
+least $n$ requests, exceeding any pre-chosen constant $k^\star < n$.
+
+\begin{lemma}[No Uniform Bound at Fixed $F_0$]
+\label{lem:fixed-f0}
+No constant request bound $k^\star$ suffices to detect every reachable
+violation across arbitrary fixed initial snapshots $F_0$, even for
+policies whose selectors have at most two path segments.
+\end{lemma}
+
+Compiler verification avoids this barrier because the verifier can
+construct its own admissible test workspace $F_0$. Two directory
+prefixes $u$ and $u'$ are indistinguishable to policy $P$ whenever
+appending any suffix $z$ matches the exact same set of policy selectors
+(the Myhill--Nerode right congruence
+$u \equiv_P u'$~\cite{nerode-pams-1958}). Merging equivalent prefixes
+yields a finite \emph{residual automaton} with state set $Q_P$ and
+maximum shortest-representative depth $\Dsel(P)$. Mapping each chain's
+anchor prefix via a prefix-consistent BFS spanning tree of $A$ (keeping
+sibling leaves distinct) preserves parent order while shrinking depth to
+at most $\Dsel(P)$ without changing selector classification (e.g.,
+depth 15 collapses to depth 2 for $\mathrm{Glob}(\texttt{/**/.env})$).
+
+\begin{algorithm}[t]
+  \centering
+  \caption{Proof-side witness contraction to depth $\le \Dsel(P) + 2$.}
+  \label{alg:contract}
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\color{SandBorder}\ttfamily}r
+                      >{\raggedright\arraybackslash}p{5.10in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}\multicolumn{2}{@{}p{5.42in}@{}}{\textbf{Input:} policy $P$, snapshot $F_0$,
+      counterexample trace $\tau$, protected target $o^\star$.
+      \hfill\textbf{Output:} contracted snapshot $F_0^\ast$.} \\
+    \sandmidrule
+    1 & Build minimal residual automaton $A \gets \mathrm{ResidualAutomaton}(P)$ with shortest representatives (depth $\le \Dsel(P)$). \\
+    2 & Collect $\mathrm{Front}(F_0, o^\star)$, operand frontiers of compressed $\tau$, and compiled mount targets $M$ into $\mathrm{Ret}$. \\
+    3 & Contract each retained chain via a prefix-consistent BFS spanning tree of $A$ (depth $\le \Dsel(P)$), preserving parent order and distinct sibling leaves. \\
+    4 & Materialize folders and leaf nodes for contracted $\mathrm{Ret}$, preserving object kinds, occupancy, and vacant \textbf{Slot} targets. \\
+    5 & Attach one relocation sink, one symlink decoy, one precondition file slot, and volume metadata (depth $\le \Dsel(P) + 2$). \\
+    6 & \textbf{return} contracted snapshot $F_0^\ast$ (depth $\le \Dsel(P) + 2$, nodes $\le 2\Dsel(P) + 5 + |M|$). \\
+    \sandbottomrule
+  \end{tabular}
+
+  \vspace{0.65em}
+
+  \caption{Tool-side test-workspace synthesis from policy $P$ alone
+    (without trace $\tau$).}
+  \label{alg:synth}
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\color{SandBorder}\ttfamily}r
+                      >{\raggedright\arraybackslash}p{5.10in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}\multicolumn{2}{@{}p{5.42in}@{}}{\textbf{Input:} policy $P$ (declared absent targets, case mode $\theta$; no trace $\tau$).
+      \hfill\textbf{Output:} concrete workspace $F_0^{\mathrm{syn}}$.} \\
+    \sandmidrule
+    1 & Build minimal residual automaton $A \gets \mathrm{ResidualAutomaton}(P)$ directly from $P$'s path selectors. \\
+    2 & Select shortest class representatives distinguishing each selector coordinate within depth $\le \Dsel(P) + 2$. \\
+    3 & Prefix-close selected paths to form a valid directory tree and keep declared absent targets vacant (\textbf{Slot}). \\
+    4 & Instantiate configured case-variant aliases under $\theta$, staging slots (free file, optional free dir, symlink), and volumes. \\
+    5 & Validate workspace invariants and \textbf{return} $F_0^{\mathrm{syn}}$ for compiling and checking all backends. \\
+    \sandbottomrule
+  \end{tabular}
+\end{algorithm}
+
+Algorithm~\ref{alg:contract} is a proof-side contraction that starts
+from a concrete witness $(F_0, \tau)$ and collapses its directory tree
+to depth at most $\Dsel(P) + 2$. In contrast, SandCert runs
+Algorithm~\ref{alg:synth} without knowing any trace $\tau$ in advance,
+synthesizing one compact test workspace $F_0^{\mathrm{syn}}$ directly
+from $P$'s selectors, declared absent targets, and filesystem case mode
+$\theta$. Automated \texttt{UNSAT} verdicts over $F_0^{\mathrm{syn}}$
+certify that workspace up to $k = 4$, and inherit full existential
+completeness when the witness paths lie in the syntactic classes covered
+by $F_0^{\mathrm{syn}}$ (syntactic containment,
+$\mathbf{A\text{-}cover\text{-}syn}$).
+
+\subsection{Conditional Four-Step Completeness}
+\label{sec:comp-theorem1}
+
+Drawing on bounded model checking~\cite{biere-tacas-1999} and
+small-scope analysis~\cite{alloy-tosem-2002}, under hypotheses
+$\mathbf{(H1)}$--$\mathbf{(H5)}$ four filesystem requests suffice for a
+single protected target $o^\star$ on a contracted admissible workspace
+because every step in a compressed minimal bypass fills one of four
+distinct roles:
+\begin{enumerate}[leftmargin=1.6em, itemsep=0.22em, topsep=0.22em]
+  \item \textbf{Shape preparation ($\le 1$):} either unlink an obstacle
+    occupying a needed \textbf{Slot} (as in step~1 of
+    Section~\ref{sec:mot-relocation}) or create a missing parent folder
+    with \opname{MKDIR}. Because a deterministic lookup at one path
+    cannot return both \textbf{Found} and \textbf{Error}/\textbf{Slot}
+    simultaneously, at most one of the two actions is ever required,
+    bounding the total to four rather than five.
+  \item \textbf{De-guard relocation ($\le 1$):} rename the highest
+    unguarded ancestor in $\mathrm{Front}(F, o^\star)$. Because
+    ancestors form a prefix chain, one rename removes all deeper path or
+    mount guards on $o^\star$ at once.
+  \item \textbf{Violating operation ($1$):} execute the unauthorized
+    read, write, creation, or disallowed \texttt{fcntl}.
+  \item \textbf{Path restoration or replacement ($\le 1$):} either move
+    the modified subtree back to $o^\star$ before exit (for \textbf{P3})
+    or slide a writable folder into the vacated ancestor slot (for the
+    parent-swap bypass of Figure~\ref{fig:motivation}(a)).
+\end{enumerate}
+
+Theorem~\ref{thm:small-scope} relies on five checkable structural
+predicates $\mathbf{(H1)}$--$\mathbf{(H5)}$ over the harness's
+admissible snapshot set $\mathrm{Adm}$: ($\mathbf{H1}$) $\mathrm{Adm}$
+is reachability-closed so the harness may materialize any reachable
+admissible workspace, ($\mathbf{H2}$--$\mathbf{H3}$) pruning and
+prefix-consistent BFS contraction stay in $\mathrm{Adm}$ and preserve
+and reflect single-target observations and one-step transitions,
+($\mathbf{H4}$) backend decisions at retained paths depend only on
+retained prefixes and mounts, and ($\mathbf{H5}$) the depth budget
+admits $\Dsel(P) + 2$.\evfact{F.method.conditional_completeness}
+
+\begin{theorem}[Conditional Four-Step Small-Scope Completeness]
+\label{thm:small-scope}
+Assume the operational semantics of Section~\ref{sec:semantics} and
+hypotheses $\mathbf{(H1)}$--$\mathbf{(H5)}$. Fix a policy $P$, single
+protected target $o^\star$, and either a backend
+$b \in \{\text{Seatbelt}, \text{Bubblewrap}, \text{Landlock}\}$ (for
+$\Pi \in \{\mathrm{P1}, \mathrm{P3}\}$) or a backend pair $(b_1, b_2)$
+(for $\Pi = \mathrm{P2}$). There exist an admissible snapshot
+$F_0 \in \mathrm{Adm}$ and a finite trace $\tau$ violating $\Pi$ at
+$o^\star$ if and only if there exist a contracted snapshot $F_0^\ast$
+from Algorithm~\ref{alg:contract} (with depth at most $\Dsel(P) + 2$ and
+at most $2\Dsel(P) + 5 + |M|$ nodes, where $|M|$ is the number of
+compiled mount attachments) and a violating trace $\tau^\ast$ of length
+at most $k^\star = 4$.\evclaim{CL.theory.conditional_completeness}
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The reverse direction is immediate since runs of length $\le 4$ are
+finite runs. For the forward direction, given any witness $(F_0, \tau)$,
+first compress $\tau$ by deleting non-enabling steps, folding
+preparatory work outside retained paths into $F_0$ (admissible by
+$\mathbf{H1}$), absorbing consecutive frontier renames into one move of
+the highest unguarded ancestor in $\mathrm{Front}(F, o^\star)$, and
+collapsing redundant restorations. Because shape preparation (vacate vs.
+make-parent) is mutually exclusive at one target, at most one step
+remains per role, giving $|\tau^\ast| \le 4$. Next,
+Algorithm~\ref{alg:contract} prunes unreferenced subtrees and contracts
+each retained chain through a prefix-consistent BFS spanning tree of $A$
+while preserving distinct sibling leaves below each anchor. By
+$\mathbf{(H2)}$--$\mathbf{(H5)}$, pruning and contraction preserve and
+reflect single-target reachability on each backend (including both $b_1$
+and $b_2$ for \textbf{P2}). Because a single-target trace retains at
+most two root-to-leaf chains of length $\le \Dsel(P)$ (target frontier
+and relocation sink) plus root, three staging/decoy/precondition nodes,
+one volume witness, and $|M|$ mount attachments, $F_0^\ast$ has depth
+$\le \Dsel(P) + 2$ and at most $2\Dsel(P) + 5 + |M|$ nodes.
+\end{proof}
+
+Theorem~\ref{thm:small-scope} is a conditional upper bound under
+existential choice of $(F_0, \tau)$, and SandCert checks
+$\mathbf{(H1)}$--$\mathbf{(H5)}$ explicitly on every benchmark rather
+than assuming them (reported across \NCorpusFullWorkspaces{} synthetic
+workspaces and \NOssRepos{} real repositories in
+Section~\ref{sec:evaluation}).\evfact{F.stage2.corpus_generator}
+
+\subsection{Fifteen Monotone Hardening Transforms}
+\label{sec:comp-harden}
+
+Once verification exposes a bypass, SandCert repairs the compiled
+artifact through fifteen monotone passes (Table~\ref{tab:harden}). Each
+pass either restricts permissions further or rejects an unsafe
+configuration fail-closed with a structured diagnostic, forbidding
+installation.
+
+\begin{table}[t]
+  \centering
+  \caption{SandCert's 15 monotone hardening transforms by backend and
+    enforcement mode.}
+  \label{tab:harden}
+  \renewcommand{\arraystretch}{1.17}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\ttfamily\raggedright}p{0.80in}
+                      >{\raggedright\arraybackslash}p{3.60in}
+                      >{\centering\arraybackslash}p{0.78in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \multicolumn{1}{@{}l}{\textbf{Transform}} &
+    \textbf{Hardening Action and Security Effect} &
+    \textbf{Mode} \\
+    \sandmidrule
+    \rowcolor{SandSbplWash}\multicolumn{3}{@{}l@{}}{\textbf{\mkSbpl Seatbelt (6 transforms)}} \\
+    H-SBPL-1 & Move all deny rules after all allow rules (deny-last ordering). & Tightens \\
+    H-SBPL-2 & Block renaming/unlinking every parent folder in $\mathrm{Front}(F,o)$ (with brace/wildcard expansion). & Tightens \\
+    H-SBPL-3 & Add explicit creation, write, and read denials at absent (\textbf{Slot}) targets. & Tightens \\
+    H-SBPL-4 & Deny declared sensitive \texttt{fcntl} descriptor commands. & Tightens \\
+    H-SBPL-5 & Verify round-trip parsing, grant preservation, and fixed-point idempotence. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    H-SBPL-6 & Keep double-escaped regex denies (such as \texttt{\textbackslash\textbackslash.}), add repaired single-escaped rules beside them; reject if fixed point fails. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    \sandmidrule
+    \rowcolor{SandBwrapWash}\multicolumn{3}{@{}l@{}}{\textbf{\mkBwrap Bubblewrap (6 transforms)}} \\
+    H-BWRAP-1 & Sort mounts from shallowest to deepest path so outer mounts never occlude deeper shields. & Tightens \\
+    H-BWRAP-2 & Downgrade any writable mount covering a protected target to read-only. & Tightens \\
+    H-BWRAP-3 & Reject plans that widen an allow rule onto a parent folder when a target is missing. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    H-BWRAP-4 & Verify full directory depth coverage, including empty protected directories. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    H-BWRAP-5 & Verify argv round-trip, zero added writable mounts, and fixed-point idempotence. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    H-BWRAP-6 & Pin intermediate parent folders between writable roots and read-only shields with identity mounts (\texttt{-{}-bind}). & Tightens \\
+    \sandmidrule
+    \rowcolor{SandLandlockWash}\multicolumn{3}{@{}l@{}}{\textbf{\mkLl Landlock (3 transforms)}} \\
+    H-LL-1 & Enforce ABI-valid handled mask with mandatory \texttt{REFER} at ABI~$v \ge 2$. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    H-LL-2 & Revoke file-creation and write rights on parent folders covering absent (\textbf{Slot}) or protected targets. & Tightens \\
+    H-LL-3 & Reject rules targeting symlinks whose resolution path can be altered during execution. & \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}
+
+Two passes in Table~\ref{tab:harden} illustrate subtle compiler bugs
+that require careful repair. First, \texttt{H-SBPL-6} fixes
+double-escaped regular expressions (where
+\texttt{\textbackslash\textbackslash.} matches a literal backslash
+rather than a dot) \emph{additively}: because the broken and repaired
+patterns match disjoint strings, replacing one with the other is not a
+restriction, whereas keeping the original rule and appending the
+repaired rule guarantees monotone tightening (failing closed if
+idempotence fails). Second, \texttt{H-BWRAP-6} closes the four-step
+directory swap of Figure~\ref{fig:motivation}(a) by pinning every
+intermediate parent folder (\texttt{sub/}) with an identity bind mount.
+
+\subsection{Unbounded Hardening Soundness and the Landlock Bound}
+\label{sec:comp-theorem2}
+
+For any configuration accepted by Table~\ref{tab:harden} (never for a
+rejected plan), hardening establishes safety across arbitrary finite
+trace lengths and all protected targets simultaneously, while
+characterizing Landlock's unavoidable usability loss.
+
+\begin{theorem}[Unbounded Hardening Soundness and Landlock Bound]
+\label{thm:hardening}
+Suppose SandCert accepts a hardened configuration $Q'_b$ whose
+protected-selector coverage spans $D_P^r \cup D_P^w \cup H_P$, starting
+from a clean host snapshot (with no setup writes into $H_P$, no
+pre-existing alias to $H_P$ outside $D_P^w$, an external \opname{fcntl}
+layer on Linux when $\Phi$ restricts commands, and ABI~$v \ge 2$ for
+Landlock).
+\begin{enumerate}[label=(\alph*), leftmargin=1.8em, itemsep=0.28em, topsep=0.28em]
+  \item \textbf{Monotone restriction and unbounded P1/P3 soundness.}
+    Every accepted $Q'_b$ semantically restricts $Q_b$:
+    $\mathrm{dec}_b(Q'_b, F, \alpha) = \mathsf{allow} \Rightarrow
+    \mathrm{dec}_b(Q_b, F, \alpha) = \mathsf{allow}$ for all $F, \alpha$.
+    For \emph{every} finite length $k \ge 0$ and \emph{all} protected
+    targets at once, $Q'_b$ satisfies both \textbf{P1} and \textbf{P3}.
+  \item \textbf{Forced Landlock sibling creation and directory-rule write loss.}
+    Let $o$ be an absent protected file (\textbf{Slot}, such as
+    \opname{.env}) inside a writable folder $x$. Any sound Landlock
+    ruleset must revoke file creation (\opname{MAKE\_REG}) on $x$,
+    necessarily blocking \emph{creating} every sibling file in $x$.
+    Furthermore, any directory-rule Landlock policy (as emitted by
+    \opname{openshell} and tightened by \opname{H-LL-2}) that revokes
+    directory-level write rights on $x$ and on ancestors of deeper
+    protected leaves necessarily blocks \emph{writing existing} files
+    inside those directories unless per-file inode rules are enumerated.
+    By contrast, Seatbelt incurs zero sibling loss and Bubblewrap
+    occupies only the exact target name with a read-only placeholder.
+  \item \textbf{Open cross-platform boundary (P2).}
+    Because Seatbelt and Bubblewrap express exact single-name guards on
+    absent files whereas Landlock must restrict the parent folder (and
+    only Seatbelt enforces \opname{fcntl} natively), local hardening
+    does not force full \textbf{P2} equivalence across unequal backends.
+    By part~(a), however, every surviving difference between accepted
+    hardened plans lies strictly in \emph{permitted} benign behavior,
+    never in denied protected paths.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+For part~(a), every tightening pass only adds deny clauses, downgrades
+mounts to read-only, pins ancestors, or removes Landlock access bits
+(sorting mounts shallow-to-deep in \texttt{H-BWRAP-1} only prevents
+outer writable mounts from occluding deeper read-only shields and never
+adds write grants, verified by \texttt{H-BWRAP-5}). Each backend
+maintains an inductive invariant across all six operation families:
+frontier unlink pinning keeps protected canonical paths fixed in
+Seatbelt, depth-sorted read-only shields plus \texttt{H-BWRAP-6}
+ancestor pinning preserve mount coverage in Bubblewrap, and
+\texttt{REFER} keeps inherited grants non-widening in Landlock
+(\opname{LINK} is limited to regular files when source read is allowed
+and cannot relocate guarded directories). Initial coverage of
+$D_P^r \cup D_P^w \cup H_P$ and the clean start establish the base case,
+so no trace of any length violates \textbf{P1} or alters any surviving
+file in $H_P$ (\textbf{P3}). For part~(b), Landlock binds rules only to
+existing startup inodes, so no rule can name absent file $o$. The finest
+right controlling creation of $o$ is \opname{MAKE\_REG} on parent $x$,
+which takes no filename parameter and blocks all sibling creations in
+$x$. Under directory-level write tightening, removing write bits from
+every directory covering a protected or absent leaf blocks existing-file
+writes in both immediate parent $x$ and ancestor directories of deeper
+protected leaves. Part~(c) follows directly from parts~(a) and~(b).
+\end{proof}

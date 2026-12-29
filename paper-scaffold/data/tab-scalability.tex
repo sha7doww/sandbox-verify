@@ -1,0 +1,92 @@
+% Requires booktabs.
+\begin{table}[tbp]
+\centering
+\caption{RQ4. S1. Z3 tactic speedup by trace bound}
+\label{tab:scale-s1}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrlrrr@{}}
+\toprule
+Backend & Profile & $k$ & Status & Plain ms & Default ms & Speedup \\
+\midrule
+SBPL & raw & 1 & sat & 3.198 & 1.649 & 1.94 \\
+SBPL & raw & 2 & sat & 50.533 & 3.938 & 12.83 \\
+SBPL & raw & 3 & sat & 101.302 & 6.568 & 15.42 \\
+SBPL & raw & 4 & sat & 120.051 & 9.157 & 13.11 \\
+SBPL & hardened & 1 & unsat & 2.295 & 1.565 & 1.47 \\
+SBPL & hardened & 2 & unsat & 49.286 & 4.085 & 12.06 \\
+SBPL & hardened & 3 & unsat & 96.495 & 7.449 & 12.95 \\
+SBPL & hardened & 4 & unsat & 125.199 & 11.233 & 11.15 \\
+bwrap & raw & 1 & sat & 2.042 & 0.816 & 2.50 \\
+bwrap & raw & 2 & sat & 7.982 & 2.481 & 3.22 \\
+bwrap & raw & 3 & sat & 14.383 & 3.742 & 3.84 \\
+bwrap & raw & 4 & sat & 21.078 & 5.139 & 4.10 \\
+bwrap & hardened & 1 & unsat & 1.975 & 0.776 & 2.54 \\
+bwrap & hardened & 2 & unsat & 7.880 & 2.422 & 3.25 \\
+bwrap & hardened & 3 & unsat & 14.462 & 4.839 & 2.99 \\
+bwrap & hardened & 4 & unsat & 20.669 & 6.845 & 3.02 \\
+Landlock & raw & 1 & sat & 2.175 & 0.906 & 2.40 \\
+Landlock & raw & 2 & sat & 8.704 & 2.567 & 3.39 \\
+Landlock & raw & 3 & sat & 15.767 & 3.873 & 4.07 \\
+Landlock & raw & 4 & sat & 22.900 & 5.539 & 4.13 \\
+Landlock & hardened & 1 & unsat & 2.032 & 0.863 & 2.35 \\
+Landlock & hardened & 2 & unsat & 7.774 & 2.500 & 3.11 \\
+Landlock & hardened & 3 & unsat & 14.343 & 4.200 & 3.42 \\
+Landlock & hardened & 4 & unsat & 20.812 & 6.851 & 3.04 \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright Speedup divides plain by default solver time on the same assertions. The median across comparisons is 3.32.\par
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{RQ4. S2. Verification time by policy size}
+\label{tab:scale-s2}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrrlrrrr@{}}
+\toprule
+Backend & $R$ & $k$ & Status & BMC ms & Solve ms & Harden ms & DFA ms \\
+\midrule
+SBPL & 5 & 1 & sat & 17.482 & 3.060 & 0.297 & 0.164 \\
+SBPL & 10 & 1 & sat & 34.497 & 5.956 & 0.339 & 0.296 \\
+SBPL & 25 & 1 & sat & 113.433 & 18.496 & 0.613 & 0.848 \\
+SBPL & 50 & 1 & sat & 332.176 & 51.452 & 1.021 & 2.404 \\
+SBPL & 100 & 1 & sat & 1094.974 & 196.944 & 1.868 & 7.778 \\
+bwrap & 5 & 1 & sat & 16.799 & 1.875 & 0.218 & 0.144 \\
+bwrap & 10 & 1 & sat & 34.830 & 3.176 & 0.317 & 0.281 \\
+bwrap & 25 & 1 & sat & 162.173 & 11.236 & 0.602 & 0.826 \\
+bwrap & 50 & 1 & sat & 802.378 & 47.579 & 1.138 & 2.242 \\
+bwrap & 100 & 1 & sat & 4981.902 & 269.284 & 2.342 & 7.735 \\
+Landlock & 5 & 1 & sat & 21.233 & 2.320 & 0.325 & 0.149 \\
+Landlock & 10 & 1 & sat & 37.531 & 4.049 & 0.389 & 0.315 \\
+Landlock & 25 & 1 & sat & 113.297 & 13.558 & 0.797 & 0.750 \\
+Landlock & 50 & 1 & sat & 321.253 & 51.021 & 1.404 & 2.350 \\
+Landlock & 100 & 1 & sat & 1103.860 & 281.085 & 2.692 & 7.661 \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright The number of live files grows with the rule count R. Bounded model checking (BMC) time includes both encoding and solving.\par
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{RQ4. S3. L3 contraction of recursive paths}
+\label{tab:scale-s3}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrlrrrrr@{}}
+\toprule
+Backend & Profile & $k$ & Status & Depth & L3 depth & Full ms & L3 ms & Speedup \\
+\midrule
+SBPL & raw & 1 & sat & 3 & 2 & 1.881 & 1.410 & 1.33 \\
+SBPL & hardened & 1 & unsat & 3 & 2 & 1.672 & 1.226 & 1.36 \\
+SBPL & raw & 1 & sat & 6 & 2 & 3.532 & 1.426 & 2.48 \\
+SBPL & hardened & 1 & unsat & 6 & 2 & 3.055 & 1.301 & 2.35 \\
+SBPL & raw & 1 & sat & 10 & 2 & 6.643 & 1.460 & 4.55 \\
+SBPL & hardened & 1 & unsat & 10 & 2 & 5.849 & 1.368 & 4.28 \\
+SBPL & raw & 1 & sat & 15 & 2 & 11.617 & 1.505 & 7.72 \\
+SBPL & hardened & 1 & unsat & 15 & 2 & 10.914 & 1.377 & 7.93 \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright Depth counts path components. Speedup divides full by contracted solve time. Each comparison has matching solver verdicts.\par
+\end{table}

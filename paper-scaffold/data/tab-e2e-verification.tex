@@ -1,0 +1,33 @@
+% Requires booktabs.
+\begin{table}[tbp]
+\centering
+\caption{RQ1 and RQ2. Bounded Z3 verification of compiler outputs}
+\label{tab:e2e-verification}
+\scriptsize\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llllrlrrlll@{}}
+\toprule
+Case & Agent & Backend & Property & $D_{\mathrm{sel}}(P)$ & Raw & $k$ & Raw ms & Hardened & Benign & SMT \\
+\midrule
+SRT-1 & sandbox-runtime & sbpl & P3 & 5 & sat & 3 & 3140.812 & unsat & sat & CERTIFIED \\
+SRT-2 & sandbox-runtime & sbpl & P1 & 2 & sat & 2 & 56.974 & unsat & sat & CERTIFIED \\
+SRT-3 & sandbox-runtime & sbpl & P1 & 2 & sat & 1 & 129.488 & unsat & sat & CERTIFIED \\
+SRT-5 & sandbox-runtime & bwrap & P1+P2+P3 & 5 & sat & 1 & 78.368 & unsat & sat & CERTIFIED \\
+GEM-1 & gemini-cli & sbpl & P1 & 3 & sat & 2 & 45.871 & unsat & sat & CERTIFIED \\
+GEM-10 & gemini-cli & sbpl & P1 & 2 & sat & 1 & 22.296 & unsat & sat & CERTIFIED \\
+GEM-2 & gemini-cli & sbpl/bwrap & P2 & 2 & sat & 1 & 5.141 & unsat & sat & CERTIFIED \\
+GEM-3 & gemini-cli & bwrap & P1+P2 & 5 & sat & 1 & 47.671 & unsat & sat & CERTIFIED \\
+GEM-4 & gemini-cli & bwrap & P1 & 2 & sat & 1 & 8.156 & unsat & sat & CERTIFIED \\
+GEM-5 & gemini-cli & bwrap & P1 & 2 & sat & 1 & 22.892 & unsat & sat & CERTIFIED \\
+GEM-6 & gemini-cli & bwrap & P1 & 3 & sat & 1 & 19.374 & unsat & sat & CERTIFIED \\
+CDX-1-BRACE-CONTROL & codex & sbpl & P1 & 4 & unsat & 4 & 1137.782 & unsat & sat & CERTIFIED \\
+CDX-1 & codex & sbpl & P1 & 4 & sat & 2 & 28.848 & unsat & sat & CERTIFIED \\
+CDX-2 & codex & bwrap/sbpl & P2 & 4 & sat & 1 & 15.576 & unsat & sat & CERTIFIED \\
+CDX-5 & codex & sbpl & P1 & 3 & sat & 1 & 9.068 & unsat & sat & CERTIFIED \\
+OSH-2 & openshell & landlock & P1 & 2 & sat & 1 & 13.450 & unsat & sat & CERTIFIED \\
+OSH-1 & openshell & landlock & P1 & 4 & sat & 1 & 36.894 & unsat & sat & CERTIFIED \\
+FALSIFIED-1 & sandbox-runtime & sbpl & P1 & 2 & unsat & 4 & 405.876 & unsat & sat & CERTIFIED \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright The bound k is the first satisfiable bound or the limit checked. Benign reports the non-vacuity query after hardening. SMT gives the cross-family smt\_verify verdict.\par
+\end{table}

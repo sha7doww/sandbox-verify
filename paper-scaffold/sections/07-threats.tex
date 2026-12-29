@@ -1,0 +1,37 @@
+\section{Threats to Validity}
+\label{sec:threats}
+
+\paragraph{Construct validity.}
+Properties \textbf{P1}--\textbf{P3} cover path-level confinement,
+cross-backend reachable-judgment equivalence, post-exit integrity, and
+declared \texttt{fcntl} constraints over nine POSIX operations. Landlock
+write retention weights sampled source files uniformly without edit
+frequency.
+
+\paragraph{Internal validity.}
+AST$\leftrightarrow$IR validation checks agreement on finite synthesized
+probes rather than arbitrary syntax, and kernel calibration covers only
+behaviors exercised by our macOS and Linux suites. Any replay failing to
+start is excluded from confirmations rather than counted as a
+denial.\evfact{F.method.strict_zero_fp}
+
+\paragraph{External validity.}
+Our experiments span \NCorpusAgents{} pinned compilers, two live hosts
+(macOS APFS and Linux~\LinuxRelease{}), \NCorpusFullWorkspaces{}
+synthetic workspaces, and \NOssRepos{} purposively selected open-source
+repositories. Defect counts, hardening outcomes, and write-loss rates
+depend on those compilers, hosts, and
+layouts.\evclaim{CL.external.two_kernel_generalization}\evclaim{CL.stage2_synthetic_external_validity}
+
+\paragraph{Conclusion validity.}
+Completeness (Theorem~\ref{thm:small-scope}) requires
+$\mathbf{(H1)}$--$\mathbf{(H5)}$, and automated \texttt{UNSAT} verdicts
+over $F_0^{\mathrm{syn}}$ transfer beyond $F_0^{\mathrm{syn}}$ only
+under $\mathbf{A\text{-}cover\text{-}syn}$ (Section~\ref{sec:sys-loop}).
+Hardening soundness (Theorem~\ref{thm:hardening}) applies only to
+accepted plans from clean snapshots, leaves \textbf{P2} open across
+unequal backends, and requires an external Linux \texttt{fcntl} layer.
+
+\paragraph{Responsible disclosure.}
+Actionable defects in deployed coding-agent compilers are reported
+privately through vendor security channels prior to public disclosure.

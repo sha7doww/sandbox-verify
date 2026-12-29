@@ -1,0 +1,96 @@
+\section{System Design: SandCert}
+\label{sec:system}
+
+We implement the semantics, quotient reduction, and hardening passes of
+Sections~\ref{sec:semantics}--\ref{sec:completeness} in
+\textbf{SandCert} (Python~\PythonVersion{},
+Z3~\ZthreeVersion{}~\cite{z3-tacas-2008}). Figure~\ref{fig:architecture}
+shows the pipeline. Given a declarative policy $P$ selected by the user,
+SandCert synthesizes a compact workspace, runs unmodified upstream
+compilers, verifies compiled artifacts symbolically, repairs or safely
+rejects every detected bypass, and replays witnesses on real macOS and
+Linux kernels.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2-architecture.pdf}
+  \caption{SandCert's verification, monotone hardening, and dual-kernel
+    replay pipeline driven from a single policy $P$.}
+  \label{fig:architecture}
+  \Description{Architecture diagram showing Policy P and synthesized
+    world F0^syn feeding four unmodified compilers across Seatbelt,
+    Bubblewrap, and Landlock, lowered via probe-validated AST-to-IR
+    translation into the focal Z3 bounded model checker and 15-pass
+    monotone hardener, with witness traces replayed live on macOS and
+    Linux kernels and discrepancies calibrating the model.}
+\end{figure}
+
+\subsection{Unmodified Compiler Drivers and Validated Lowering}
+\label{sec:sys-front}
+
+SandCert executes four pinned, unmodified upstream compilers directly in
+their native runtimes: Node.js for Anthropic's \texttt{sandbox-runtime}
+and Google's \texttt{gemini-cli}, and compiled Rust dump drivers for
+OpenAI's \texttt{codex} and NVIDIA's
+\texttt{openshell}.\evclaim{CL.corpus.pinned_provenance}\evclaim{CL.real4_upstream_compilers}\evfact{F.stage3.real_upstream_drivers}
+Each driver captures the raw compiled artifact (Seatbelt profile text,
+Bubblewrap mount arguments, or Landlock ruleset plan) before sandbox
+launch.
+
+Inspired by translation
+validation~\cite{pnueli-tacas-1998,necula-pldi-2000,alive2-pldi-2021},
+raw artifacts are parsed into backend ASTs and lowered into SandCert's
+unified intermediate representation (IR) through a probe-checked
+gate.\evfact{F.stage2.o4_translation_validation}
+The lowering pass records every unrepresentable construct explicitly and
+compares source AST and lowered IR decisions over a synthesized finite
+probe set. Artifacts with zero unsupported constructs and zero probe
+mismatches pass as \texttt{COMPLETE}. Any unsupported feature degrades
+to \texttt{PARTIAL\_UNKNOWN} and any observed probe mismatch yields
+\texttt{REJECTED}, preventing those failures from producing false
+\texttt{UNSAT} verdicts.
+
+\subsection{Automated Verification and Hardening Loop}
+\label{sec:sys-loop}
+
+Given a declarative policy $P$, SandCert runs Algorithm~\ref{alg:synth}
+to synthesize one compact workspace $F_0^{\mathrm{syn}}$ from $P$'s
+selectors, declared absent targets, and case mode $\theta$, then hands
+that exact workspace to both the upstream compiler and our Z3 bounded
+model checker~\cite{biere-tacas-1999}.\evfact{F.stage3.auto_loop_world_synthesis}
+The verifier encodes the six POSIX operation families of
+Section~\ref{sec:semantics} and iteratively searches up to $k = 4$ steps
+for violations of \textbf{P1}, \textbf{P2}, or \textbf{P3}. An
+automated \texttt{UNSAT} verdict certifies $F_0^{\mathrm{syn}}$ up to
+$k = 4$, and lifts to arbitrary admissible trees under
+Theorem~\ref{thm:small-scope} whenever syntactic containment
+($\mathbf{A\text{-}cover\text{-}syn}$) holds.
+
+Whenever Z3 finds a counterexample (\texttt{SAT}), SandCert extracts
+the concrete POSIX trace and invokes the backend's monotone hardener
+(Table~\ref{tab:harden}). If a fail-closed pass rejects the policy
+because the backend cannot enforce it safely, SandCert halts with a
+structured diagnostic. Otherwise, SandCert re-lowers the hardened
+artifact through the translation-validation gate and re-verifies it with
+Z3, confirming both that the bypass becomes \texttt{UNSAT} and that
+benign workspace operations remain permitted (preventing vacuous
+deny-all fixes).
+
+\subsection{Dual-Kernel Replay Oracle and Model Calibration}
+\label{sec:sys-oracle}
+
+Following oracle-based POSIX specification
+testing~\cite{sibylfs-sosp-2015}, SandCert translates every solver
+counterexample step-for-step into a replayable POSIX trace over the same
+materialized workspace $F_0^{\mathrm{syn}}$. On macOS, the oracle runs
+before-and-after traces under \texttt{/usr/bin/sandbox-exec}. On Linux,
+it invokes \texttt{bwrap} directly and installs Landlock rulesets via
+the kernel's Landlock system-call interface inside an isolated helper
+process.
+
+The oracle operates in both directions. Forward, it checks that raw
+counterexamples succeed on the real kernel and that hardened artifacts
+block them with zero startup failures. Backward, any discrepancy between
+Z3's prediction and live kernel execution exposes a modeling or
+hardening defect immediately, as shown by the macOS case-matching and
+regex-escaping calibrations in Section~\ref{sec:eval-live}.

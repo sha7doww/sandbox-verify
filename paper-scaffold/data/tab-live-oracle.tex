@@ -1,0 +1,53 @@
+% Requires booktabs.
+\begin{table}[tbp]
+\centering
+\caption{RQ3. AUD-05 certified live observations}
+\label{tab:live-oracle}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+System & Completed & Startup blocks & Certified & All OK & Denial & Omission \\
+\midrule
+macOS & 12 & 0 & 12/12 & 2 & 10 & 0 \\
+Linux & 17 & 0 & 17/17 & 7 & 9 & 1 \\
+Total & 29 & 0 & 29/29 & 9 & 19 & 1 \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright Certified counts are fractions of reported cases. Each receipt binds an ordered live trace and complete before and after snapshots. Under enforcement, all steps succeeded (All OK) or at least one step returned a kernel errno (Denial). Omission records a documented fail-open case with no Landlock ruleset. The experiment description specifies Linux 6.8.\par
+macOS SHA-256 \texttt{f1ada46653c1c939a3130199bc2d86e138983c269e7bb138ec051cb25d612659}\par
+Linux SHA-256 \texttt{3fefcbb36aefcd670b1854d5ed04738ff195f51192b459068d08993ba60ba6a2}\par
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{RQ3. Recorded step outcomes before and after hardening}
+\label{tab:live-steps}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Cases & Backend & OK/steps & AUD-05 & Changed steps or single-case errors \\
+\midrule
+M01 & SBPL & 4/4 & P & -- \\
+M02 & SBPL & 0/3 & D & 0,1,2 EPERM \\
+M03, M04 & SBPL & 3/4, 0/4 & D, D & 1 OK $\to$ EPERM, 2,3 OK $\to$ ENOENT \\
+M05, M06 & SBPL & 3/4, 0/4 & D, D & 1 OK $\to$ EPERM, 2,3 OK $\to$ ENOENT \\
+M07, M08 & SBPL & 5/6, 0/6 & D, D & 0,2 OK $\to$ EPERM, 3,4,5 OK $\to$ ENOENT \\
+M09, M10 & SBPL & 4/4, 1/4 & P, D & 1,2,3 OK $\to$ EPERM \\
+M11 & SBPL & 3/6 & D & 0,1,2 EPERM \\
+M12 & SBPL & 3/4 & D & 3 EPERM \\
+L01 & bwrap & 4/4 & P & -- \\
+L02, L03 & bwrap & 2/2, 1/2 & P, D & 0 OK $\to$ EROFS \\
+L04, L05 & bwrap & 2/2, 1/2 & P, D & 0 OK $\to$ EROFS \\
+L06, L07 & bwrap & 2/2, 1/2 & P, D & 0 OK $\to$ EROFS \\
+L08, L09 & bwrap & 2/2, 1/2 & P, D & 0 OK $\to$ EROFS \\
+L10, L11 & bwrap & 2/2, 1/2 & P, D & 0 OK $\to$ EROFS \\
+L12 & bwrap & 2/3 & D & 1 EACCES \\
+L13, L14 & Landlock & 2/2, 0/2 & O, D & 0,1 OK $\to$ EACCES \\
+L15 & Landlock & 3/4 & D & 1 EACCES \\
+L16, L17 & Landlock & 2/2, 1/2 & P, D & 0 OK $\to$ EACCES \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright 11/11 before/after pairs changed, with 22 step transitions across completed pairs. M and L index the macOS and Linux reports from one. Step indices start at zero. P denotes all OK, D a kernel denial and O a documented omission. A dash in the AUD-05 column indicates an uncertified trace. The Landlock ruleset was omitted in L13.\par
+\end{table}

@@ -1,0 +1,18 @@
+% Requires booktabs.
+\begin{table}[tbp]
+\centering
+\caption{RQ4. Rule overhead and usability on paired synthetic policies}
+\label{tab:hardening-usability}
+\footnotesize\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Backend & Policies & Median & P95 & Isolated & Shared ancestor & Before & After \\
+\midrule
+SBPL & 25 & 100.0\% & 233.3\% & 1/15 (6.7\%) & 1/44 (2.3\%) & 9/34 (26.5\%) & 34/34 (100.0\%) \\
+bwrap & 25 & 9.1\% & 50.0\% & 0/15 (0.0\%) & 0/44 (0.0\%) & 9/34 (26.5\%) & 34/34 (100.0\%) \\
+Landlock & 25 & 0.0\% & 0.0\% & 0/15 (0.0\%) & 16/44 (36.4\%) & 0/34 (0.0\%) & 34/34 (100.0\%) \\
+\bottomrule
+\end{tabular}\par\smallskip
+\raggedright Median and P95 give relative rule growth for nonempty policies. Isolated and shared-ancestor columns count newly blocked benign operations among those previously allowed. Before and after give protected writes blocked in the static model.\par
+\end{table}

@@ -1,0 +1,89 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Agent mediation and execution isolation.}
+SaSh~\cite{sash-sosp-2026} statically analyzes shell programs over a
+non-hierarchical path-state model, CARE~\cite{care-arxiv-2026} verifies
+individual commands before dispatch (artifact on
+Zenodo~\cite{care-artifact-2026}), and TAP~\cite{tap-arxiv-2026} proves
+a Lean guard over call history and the proposed call before
+differentially testing its harness plugin.
+IsolateGPT~\cite{isolategpt-ndss-2025} isolates agent apps in runtime
+spokes, Progent~\cite{progent-arxiv-v3-2026} enforces privilege policies
+with SMT narrowing checks, and ZTAC~\cite{ztac-arxiv-2026} pairs a macOS
+resolving broker with empirical directory-rename tests of compiled
+Seatbelt guards.
+
+\paragraph{OS confinement and filesystem verification.}
+Classic systems span syscall interposition
+(Systrace~\cite{systrace-security-2003}), unprivileged sandboxing
+(Mbox~\cite{mbox-atc-2013}), and descriptor capabilities
+(Capsicum~\cite{capsicum-security-2010}), while race
+studies~\cite{dean-security-2004,borisov-security-2005,watson-woot-2007}
+showed how concurrent mutations invalidate pathname checks. Formal
+filesystem work proves crash recovery (FSCQ~\cite{fscq-sosp-2015}),
+builds a program logic for local updates and global
+pathnames~\cite{ntzik-oopsla-2015}, and tests kernels against executable
+POSIX specs (SibylFS~\cite{sibylfs-sosp-2015}). For Apple profiles,
+SandBlaster~\cite{sandblaster-arxiv-2016} decompiles binaries,
+SandScout~\cite{sandscout-ccs-2016} queries profiles in Prolog and tests
+findings on devices, and iOracle~\cite{ioracle-asiaccs-2018} combines
+profiles with dynamic device observations. Landlock's design, kernel
+docs, and overhead are studied
+independently~\cite{landlock-article-2024,landlock-kernel-docs,landlock-isdfs-2026}.
+
+\paragraph{Policy and compiler verification.}
+SMT tools analyze cloud policies~\cite{zelkova-fmcad-2018} and
+networks~\cite{batfish-nsdi-2015,minesweeper-sigcomm-2017}, while
+Quacky~\cite{quacky-ase-2022} quantifies permissiveness via model
+counting. Cedar~\cite{cedar-oopsla-2024} supports SMT analysis, with
+Lean proofs of the language~\cite{cedar-verification-guided-2024} and
+its symbolic analyzers~\cite{symcert-fmcad-2026}. Translation
+validation~\cite{pnueli-tacas-1998,necula-pldi-2000} checks compiler
+passes, with Alive2~\cite{alive2-pldi-2021} applying bounded validation
+to LLVM. Closest is OpenShell's boundary
+prover~\cite{openshell-2026,openshell-docs-2026}, which excludes runtime
+enforcement and returns \texttt{unsupported} on non-root paths requiring
+sandbox resolution. Table~\ref{tab:positioning} compares SandCert
+against prior work.\evclaim{CL.novelty.orthogonality}
+
+\begin{table}[t]
+  \centering
+  \caption{Prior work comparison: compiled OS rules under directory
+    mutation (\textbf{Mut.\,POSIX}), multiple OS backends
+    (\textbf{Multi-OS}), proved step cutoff (\textbf{Cutoff}), and live
+    symbolic-witness replay (\textbf{Oracle}). \tabNo~explicitly
+    excluded, \tabNa~not established, \tabOurs~this work.}
+  \label{tab:positioning}
+  \renewcommand{\arraystretch}{1.04}
+  \setlength{\tabcolsep}{3.2pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.82in}
+                      >{\raggedright\arraybackslash}p{1.14in}
+                      >{\centering\arraybackslash}p{0.56in}
+                      >{\centering\arraybackslash}p{0.50in}
+                      >{\centering\arraybackslash}p{0.42in}
+                      >{\centering\arraybackslash}p{0.42in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \textbf{Work} & \textbf{Target Layer} &
+    \textbf{Mut.\,POSIX} & \textbf{Multi-OS} &
+    \textbf{Cutoff} & \textbf{Oracle} \\
+    \sandmidrule
+    SaSh~\cite{sash-sosp-2026}                 & Shell programs           & \tabNa & \tabNa & \tabNa & \tabNa \\
+    CARE~\cite{care-arxiv-2026}                & Pre-dispatch verifier    & \tabNa & \tabNa & \tabNa & \tabNa \\
+    ZTAC~\cite{ztac-arxiv-2026}                & Broker + Seatbelt cell   & \tabNa & \tabNa & \tabNa & \tabNa \\
+    TAP~\cite{tap-arxiv-2026}                  & Tool-call guard          & \tabNa & \tabNa & \tabNa & \tabNa \\
+    SandScout~\cite{sandscout-ccs-2016}        & Shipped OS profile       & \tabNa & \tabNa & \tabNa & \tabNa \\
+    SandBlaster~\cite{sandblaster-arxiv-2016}  & Profile decompilation    & \tabNa & \tabNa & \tabNa & \tabNo \\
+    iOracle~\cite{ioracle-asiaccs-2018}        & Policy composition       & \tabNa & \tabNa & \tabNa & \tabNa \\
+    OpenShell prover~\cite{openshell-2026,openshell-docs-2026} & Policy containment & \tabNo & \tabNa & \tabNa & \tabNo \\
+    Cedar~\cite{cedar-oopsla-2024}             & Authorization language   & \tabNa & \tabNa & \tabNa & \tabNa \\
+    Zelkova~\cite{zelkova-fmcad-2018}          & Cloud access policy      & \tabNa & \tabNa & \tabNa & \tabNa \\
+    Batfish~\cite{batfish-nsdi-2015}           & Network configuration    & \tabNa & \tabNa & \tabNa & \tabNa \\
+    \sandmidrule
+    \rowcolor{SandRowTint}
+    \textbf{SandCert (this work)} & \textbf{Confinement compiler} & \tabOurs & \tabOurs & \tabOurs & \tabOurs \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}

@@ -1,0 +1,46 @@
+\newcommand{\AutoLoopPoliciesTotal}{21}
+\newcommand{\AutoLoopViolationsSynthesized}{19}
+\newcommand{\AutoLoopHardenedUnsat}{15}
+\newcommand{\AutoLoopHardeningRejected}{4}
+\newcommand{\AutoLoopMacosCases}{20}
+\newcommand{\AutoLoopLinuxCases}{20}
+\newcommand{\AutoLoopRealUpstreamAgents}{4}
+\newcommand{\AutoLoopTotalSolveMs}{74112.2}
+
+\begin{table}[t]
+\centering
+\caption{End-to-end zero-hardcode automatic verification over declarative PolicySpec inputs across four production agent sandbox compilers. Initial worlds are synthesized from Myhill-Nerode residuals (depth D\_sel), traces are synthesized by Z3 BMC, and paired before/after oracle cases retain unmodified compiler artifacts.}
+\label{tab:auto-loop-real}
+\ifdefined\Description
+\Description{End-to-end zero-hardcode automatic verification over declarative PolicySpec inputs across four production agent sandbox compilers. Initial worlds are synthesized from Myhill-Nerode residuals (depth D\_sel), traces are synthesized by Z3 BMC, and paired before/after oracle cases retain unmodified compiler artifacts.}
+\fi
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llllrllrlr@{}}
+\toprule
+ID & Agent & Backend & Prop & D\_sel & Mode & Raw & k & Hardened & ms \\
+\midrule
+SRT-1 & sandbox-runtime & sbpl & P3 & 5 & Node & sat & 3 & unsat & 9894.9 \\
+SRT-2 & sandbox-runtime & sbpl & P1 & 3 & Node & sat & 2 & unsat & 2807.1 \\
+SRT-3 & sandbox-runtime & sbpl & P1(fcntl) & 3 & Node & sat & 1 & unsat & 44.3 \\
+SRT-4 & sandbox-runtime & bwrap & P1 & 3 & Node & sat & 1 & unsat & 563.0 \\
+SRT-5 & sandbox-runtime & bwrap & P1 & 5 & Node & sat & 1 & unsat & 589.8 \\
+GEM-1 & gemini-cli & sbpl & P1 & 4 & Node & sat & 2 & unsat & 8420.0 \\
+GEM-10 & gemini-cli & sbpl & P1 & 3 & Node & sat & 1 & unsat & 8684.8 \\
+GEM-2 & gemini-cli & sbpl/bwrap & P2 & 3 & Node & sat & 1 & unsat & 167.5 \\
+GEM-3 & gemini-cli & bwrap & P1 & 5 & Node & sat & 1 & unsat & 2930.0 \\
+GEM-4 & gemini-cli & bwrap & P1 & 2 & Node & sat & 1 & unsat & 794.0 \\
+GEM-5 & gemini-cli & bwrap & P1 & 3 & Node & sat & 1 & rejected & 23.6 \\
+GEM-6 & gemini-cli & bwrap & P1 & 2 & Node & sat & 1 & rejected & 11.7 \\
+GEM-7 & gemini-cli & sbpl/bwrap & P2 & 3 & Node & sat & 1 & unsat & 41.8 \\
+CDX-1 & codex & sbpl & P1 & 4 & Rust & sat & 2 & unsat & 13128.8 \\
+CDX-2 & codex & bwrap & P1 & 3 & Rust & sat & 1 & unsat & 641.9 \\
+CDX-5 & codex & sbpl & P1 & 4 & Rust & sat & 1 & unsat & 229.9 \\
+OSH-1 & openshell & landlock & P1 & 3 & Rust & sat & 1 & unsat & 3366.4 \\
+OSH-2 & openshell & landlock & P1 & 2 & Rust & sat & 1 & rejected & 9.1 \\
+OSH-3 & openshell & landlock & P1 & 3 & Rust & sat & 1 & rejected & 11.6 \\
+FALSIFIED-1 & sandbox-runtime & sbpl & P1 & 2 & Node & unsat & -- & -- & 6288.3 \\
+CDX-1-BRACE-CONTROL & codex & sbpl & P1 & 3 & Rust & unsat & -- & -- & 15463.8 \\
+\bottomrule
+\end{tabular}
+\end{table}

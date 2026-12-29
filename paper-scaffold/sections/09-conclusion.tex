@@ -1,0 +1,15 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+OS sandbox policy compilers bridge static directory snapshots and
+mutable runtime filesystems, where compilation defects or directory
+renames can break confinement mid-execution. We presented SandCert,
+unifying macOS Seatbelt, Linux Bubblewrap, and Linux Landlock under one
+mutable-POSIX semantics with a conditional four-step completeness bound
+and fifteen monotone hardening passes. Across four unmodified compilers,
+\NOssRepos{} open-source repositories, and live macOS and Linux kernels,
+SandCert finds real defects, confirms all \NOssLiveCoreReal{} core
+replays with zero failures, and recovers \NOssLandlockMaxSplitSaved{} of
+benign Landlock writes while isolating the
+\NOssLandlockIrreducibleLost{} directory-rule
+loss.\evclaim{CL.autoloop_zero_hardcode}\evclaim{CL.oss30_real_repos_and_live192}

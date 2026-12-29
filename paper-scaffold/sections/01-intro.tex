@@ -1,0 +1,104 @@
+\section{Introduction}
+\label{sec:intro}
+
+When AI coding agents run commands, they compile a high-level security
+policy, such as forbidding edits to secret files, into an
+operating-system sandbox configuration. Three common kernel mechanisms
+enforce confinement differently: macOS
+Seatbelt~\cite{sandblaster-arxiv-2016} profiles condition mediated file
+operations on path filters, Linux Bubblewrap mounts protected paths
+read-only or covers them with placeholder nodes at startup, and Linux
+Landlock~\cite{landlock-article-2024,landlock-kernel-docs} anchors
+access rules only to existing files or directory hierarchies opened at
+startup. In the compilers we evaluate (Sections~\ref{sec:motivation}
+and~\ref{sec:evaluation}), each sees only a static directory snapshot
+before launch, whereas the running command can rename directories and
+create or remove files, invalidating startup guards much like classic
+check-versus-use filesystem
+races~\cite{dean-security-2004,borisov-security-2005}.
+
+This static-to-dynamic gap causes two classes of defects. At compile
+time, shallow directory scans can miss deep secret files, path patterns
+can be mis-escaped, or an empty policy can compile into unrestricted
+access. At runtime, a confined command can rename a protected file's
+parent directory into a writable folder, edit the file there, and move
+the directory back, leaving the host file silently modified after exit.
+Existing tools analyze shell programs or mediate commands and tool calls
+before launch~\cite{sash-sosp-2026,care-arxiv-2026,tap-arxiv-2026},
+isolate running agent apps~\cite{isolategpt-ndss-2025}, query shipped
+Apple profiles~\cite{sandscout-ccs-2016,ioracle-asiaccs-2018}, or
+analyze declarative policies and policy
+verifiers~\cite{zelkova-fmcad-2018,cedar-oopsla-2024,symcert-fmcad-2026,openshell-2026}.
+ZTAC~\cite{ztac-arxiv-2026} additionally tests its compiled macOS
+Seatbelt guards under directory renames alongside a resolving broker,
+yet no existing framework formally verifies per-workspace compiler
+outputs across macOS and Linux backends in one mutable-filesystem model.
+
+We present SandCert, an automated verification and hardening framework
+for OS sandbox policy compilers. SandCert models Seatbelt, Bubblewrap,
+and Landlock in one mutable-filesystem semantics supporting file
+creation, deletion, editing, and directory renaming, allowing read-write
+safety, cross-platform consistency, and post-exit file integrity to be
+checked uniformly. On a fixed initial directory tree, shortest violating
+request sequences can grow with directory depth, so no universal step
+limit exists. Compiler verification, however, can construct its own test
+directory. By merging directories that a policy cannot distinguish into
+representative paths, any directory tree shrinks to a compact workspace
+whose size depends only on the policy and its compiled mounts. Under
+checkable structural conditions, we prove that any bypass of a single
+protected file can be found within four steps.
+
+After finding bugs, SandCert automatically hardens compiled
+configurations. For all three mechanisms, we design fifteen
+tightening-only passes that fill missing path guards, pin parent
+directories against relocation, and fail closed when a policy cannot be
+enforced safely. We prove that accepted hardened configurations prevent
+unauthorized reads, writes, and post-exit tampering across any number of
+steps and protected files. Protecting a file that does not yet exist,
+however, separates the three mechanisms: Seatbelt blocks its path
+directly and Bubblewrap mounts a read-only placeholder while pinning
+parent directories, whereas Landlock cannot directly name an absent
+file. Blocking creation of an absent file in Landlock forces revoking
+parent file-creation rights (blocking all sibling creations), and our
+directory-level hardener also withdraws folder write rights, blocking
+existing sibling edits in the same folder. Surviving cross-platform differences after hardening
+therefore affect only benign operations and never leak a protected file.
+
+We evaluate SandCert on four unmodified compilers
+(\texttt{sandbox-runtime}, \texttt{codex}, \texttt{gemini-cli}, and
+\texttt{openshell}) with a macOS and Linux replay oracle. From
+declarative policies alone, SandCert exposes defects across all four
+compilers, hardens \NAutoloopHardenedUnsat{} vulnerable policies to
+non-vacuous \texttt{UNSAT}, rejects \NAutoloopRejected{} unsatisfiable
+policies fail-closed, and raises zero false alarms on
+\NAutoloopNegControlsTotal{} clean controls. Live replay confirms all
+\NOssLiveCoreReal{} core runs (\NOssLiveReplays{} across six
+representative repositories) and uncovers a macOS case-matching bias and
+a hidden regex-escaping bug. Across \NOssRepos{} open-source
+repositories, clean-subtree splitting recovers
+\NOssLandlockMaxSplitSaved{} of benign Landlock writes while isolating
+the \NOssLandlockIrreducibleLost{} directory-rule loss. Against
+\texttt{openshell-prover}, SandCert also catches empty policies compiled
+without Landlock enforcement.
+
+This paper makes three contributions:
+\begin{itemize}[leftmargin=1.4em, itemsep=0.25em, topsep=0.3em]
+  \item \textbf{Unified semantics and four-step completeness
+    (Sections~\ref{sec:semantics}--\ref{sec:completeness}).}
+    We formalize Seatbelt, Bubblewrap, and Landlock over one mutable
+    POSIX transition system, prove no uniform step bound holds at fixed
+    initial directories, and prove a conditional four-step small-scope
+    upper bound via Myhill--Nerode quotient contraction.
+  \item \textbf{Monotone hardening and Landlock limits
+    (Section~\ref{sec:completeness}).}
+    We design fifteen tightening-only passes proven sound across
+    unbounded steps and multiple targets, and characterize Landlock's
+    unavoidable sibling creation and directory-rule write loss on absent
+    files.
+  \item \textbf{System and dual-kernel evaluation
+    (Sections~\ref{sec:system}--\ref{sec:evaluation}).}
+    We build SandCert with translation-validated lowering and live
+    macOS/Linux replay, evaluating four unmodified compilers,
+    \NOssRepos{} open-source repositories, and
+    \texttt{openshell-prover}.
+\end{itemize}

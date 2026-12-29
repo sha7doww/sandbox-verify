@@ -1,0 +1,108 @@
+\section{Small-Step Path Resolution Rules}
+\label{app:rules}
+
+This appendix states the complete small-step resolution semantics
+$\mathrm{resolve}_\theta(F, p, f)$ summarized in
+Section~\ref{sec:sem-state}. A \emph{resolution configuration} is a
+five-tuple $\kappa = \langle d, \ell, q, m, c \rangle$, where $d$ is the
+current directory inode, $\ell$ is the remaining path-component list,
+$q$ is the accumulated canonical path, $m$ is the active mount identity,
+and $c \le L_{\max}$ counts symlink dereferences (set to $L_{\max} = 40$
+in our reference implementation, matching Linux's \texttt{MAXSYMLINKS}
+limit). Object kinds range over
+$K(i) \in \{\mathrm{dir}, \mathrm{reg}, \mathrm{sym}\}$. Resolution
+starts from
+$\kappa_0 = \langle r, p, \varepsilon, \mu_0(F), 0 \rangle$ at root
+directory $r$ and root mount $\mu_0(F)$, stepping via $\rightsquigarrow$
+until reaching a terminal outcome $\Downarrow$ in
+$\{\mathrm{Found}, \mathrm{Slot}, \mathrm{Error}\}$.
+
+In the rules below, $n \cdot \ell$ splits a nonempty component list into
+head $n$ and tail $\ell$. One-step directory lookup
+$\mathrm{look}_\theta(F, d, n)$ returns $(\hat{n}, i)$ when directory
+$d$ contains an entry matching $n$ under filesystem case mode $\theta$
+with stored spelling $\hat{n}$ and child inode $i$, or $\bot$ if absent.
+Mount crossing $\mathrm{mt}(F, q\hat{n}, i, m) = (i', m')$ enters any
+Bubblewrap directory or file bind mount attached at $q\hat{n}$ and acts
+as the identity $(i, m)$ otherwise. For a symlink target $t = S(i)$,
+$\mathrm{comp}(t)$ yields its component list and
+$\mathrm{anchor}(F, d, q, m, t)$ returns $(r, \varepsilon, \mu_0(F))$
+for an absolute target $t$ (resetting the mount identity to root) and
+$(d, q, m)$ for a relative target.
+
+\begin{center}
+  \renewcommand{\arraystretch}{1.65}
+  \setlength{\tabcolsep}{4pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\centering\arraybackslash}p{2.60in}
+                      >{\centering\arraybackslash}p{2.68in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \multicolumn{2}{@{}l@{}}{\textbf{Small-Step Path Resolution Relation}
+      ($\kappa \rightsquigarrow \kappa'$ and terminal outcomes $\kappa \Downarrow v$)} \\
+    \sandmidrule
+    $\dfrac{\ell = \varepsilon}
+           {\langle d, \varepsilon, q, m, c \rangle \Downarrow \mathrm{Found}(d, q, m)}$
+      \;\textsc{(R-Done)} &
+    $\dfrac{\mathrm{look}_\theta(F, d, n) = \bot \quad \ell = \varepsilon}
+           {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Slot}(d, n, qn, m)}$
+      \;\textsc{(R-Slot)} \\[1.2ex]
+    \multicolumn{2}{@{}c@{}}{%
+      $\dfrac{\mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{dir} \quad
+              \mathrm{mt}(F, q\hat{n}, i, m) = (d', m')}
+             {\langle d, n \cdot \ell, q, m, c \rangle \rightsquigarrow
+              \langle d', \ell, q\hat{n}, m', c \rangle}$
+      \;\textsc{(R-Dir)}} \\[1.2ex]
+    \multicolumn{2}{@{}c@{}}{%
+      $\dfrac{\mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{reg} \quad
+              \ell = \varepsilon \quad \mathrm{mt}(F, q\hat{n}, i, m) = (i', m')}
+             {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Found}(i', q\hat{n}, m')}$
+      \;\textsc{(R-Leaf)}} \\[1.2ex]
+    \multicolumn{2}{@{}c@{}}{%
+      $\dfrac{\mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{sym} \quad \ell = \varepsilon \quad f = \mathrm{false}}
+             {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Found}(i, q\hat{n}, m)}$
+      \;\textsc{(R-NoFollow)}} \\[1.2ex]
+    \multicolumn{2}{@{}c@{}}{%
+      $\dfrac{\begingroup\renewcommand{\arraystretch}{1.15}\begin{array}{c}
+                \mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{sym} \quad
+                (\ell \neq \varepsilon \lor f = \mathrm{true}) \\
+                c < L_{\max} \qquad S(i) = t \qquad (d_t, q_t, m_t) = \mathrm{anchor}(F, d, q, m, t)
+              \end{array}\endgroup}
+             {\langle d, n \cdot \ell, q, m, c \rangle \rightsquigarrow
+              \langle d_t, \mathrm{comp}(t)\,\ell, q_t, m_t, c + 1 \rangle}$
+      \;\textsc{(R-Link)}} \\[1.4ex]
+    \multicolumn{2}{@{}c@{}}{%
+      $\dfrac{\mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{sym} \quad
+              (\ell \neq \varepsilon \lor f = \mathrm{true}) \quad c = L_{\max}}
+             {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Error}(\textsc{eloop})}$
+      \;\textsc{(R-Loop)}} \\[1.2ex]
+    $\dfrac{\mathrm{look}_\theta(F, d, n) = (\hat{n}, i) \quad K(i) = \mathrm{reg} \quad \ell \neq \varepsilon}
+           {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Error}(\textsc{enotdir})}$
+      \;\textsc{(R-NotDir)} &
+    $\dfrac{\mathrm{look}_\theta(F, d, n) = \bot \quad \ell \neq \varepsilon}
+           {\langle d, n \cdot \ell, q, m, c \rangle \Downarrow \mathrm{Error}(\textsc{enoent})}$
+      \;\textsc{(R-Missing)} \\[0.6ex]
+    \sandbottomrule
+  \end{tabular}
+\end{center}
+
+\paragraph{Canonical on-disk spelling ($\mathbf{A\text{-}canon}$).}
+Rules \textsc{R-Dir}, \textsc{R-Leaf}, and \textsc{R-NoFollow} append
+the \emph{stored} directory spelling $\hat{n}$ returned by
+$\mathrm{look}_\theta$, whereas \textsc{R-Slot} appends the
+\emph{requested} component $n$ because no entry exists on disk yet.
+Calibrated against live macOS APFS probes (Section~\ref{sec:eval-live}),
+this asymmetry ensures that case-variant lookups of any existing file
+yield the identical canonical path $q$, while creating a new file is
+checked under the requested name.
+
+\paragraph{Determinism and termination.}
+The nine rule premises are pairwise disjoint across lookup outcome
+$\mathrm{look}_\theta(F, d, n)$, object kind $K(i)$, remaining path
+$\ell$, follow flag $f$, and link count $c$, making resolution a
+deterministic partial transition system. Ordering configurations by
+the lexicographic measure $(L_{\max} - c, |\ell|)$ establishes
+termination: \textsc{R-Dir} keeps $c$ fixed while strictly reducing
+$|\ell|$, and \textsc{R-Link} strictly reduces $L_{\max} - c$ under the
+guard $c < L_{\max}$. Every invocation therefore terminates in finitely
+many steps at a unique $\Downarrow$ outcome.

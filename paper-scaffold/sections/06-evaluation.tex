@@ -1,0 +1,358 @@
+\section{Evaluation}
+\label{sec:evaluation}
+
+We evaluate SandCert on \NCorpusAgents{} unmodified upstream compilers
+(\texttt{sandbox-runtime}, \texttt{gemini-cli}, \texttt{codex}, and
+\texttt{openshell}) over macOS and Linux~\LinuxRelease{} with
+Python~\PythonVersion{} and
+Z3~\ZthreeVersion{}.\evfact{F.env.pinned_targets}\evfact{F.env.z3_version}\evfact{F.env.python_version}\evfact{F.env.linux_kernel}\evfact{F.env.darwin_oracle}
+Our experiments answer four research questions:
+\begin{itemize}[leftmargin=1.4em, itemsep=0.22em, topsep=0.25em]
+  \item \textbf{RQ1 (Effectiveness):} How effectively does SandCert find
+    and harden real compiler bugs from declarative policies alone?
+  \item \textbf{RQ2 (Real-Kernel Grounding):} What do real OS kernels
+    confirm or uncover on SandCert's witnesses, and what defects do
+    source-level verifiers miss?
+  \item \textbf{RQ3 (Real-World Repositories):} How do compilers and
+    Landlock's expressiveness limit behave on open-source codebases?
+  \item \textbf{RQ4 (Efficiency):} How fast does SandCert verify larger
+    policies and deeper directory trees?
+\end{itemize}
+
+\subsection{Effectiveness on Unmodified Compilers (RQ1)}
+\label{sec:eval-autoloop}
+
+We assemble \NAutoloopPolicies{} declarative policies spanning all three
+backends: \NAutoloopPositivePolicies{} vulnerable scenarios paired with
+\NAutoloopNegControlsTotal{} clean control policies designed to catch
+false alarms. For every policy, SandCert runs the full automated
+synthesis, compilation, verification, and hardening loop of
+Section~\ref{sec:sys-loop}.\evclaim{CL.z3.e2e_synthesis}
+
+\begin{table}[t]
+  \centering
+  \caption{Automated verification and hardening across
+    \NAutoloopPolicies{} policies (\NAutoloopPositivePolicies{}
+    vulnerable, \NAutoloopNegControlsTotal{} controls) on four
+    unmodified compilers.}
+  \label{tab:autoloop}
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.22in}
+                      >{\raggedright\arraybackslash}p{0.92in}
+                      r r r r r @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \textbf{Compiler (Runtime)} & \textbf{Backends} &
+    \textbf{Pos.\,/\,Ctrl} & \textbf{Raw SAT} &
+    \textbf{Hard.\,UNSAT} & \textbf{Rejected} & \textbf{Residual} \\
+    \sandmidrule
+    \texttt{sandbox-runtime} (Node) & \mkSbpl\ SBPL, \mkBwrap\ \bwrap{} & 5 / 1 & 5 / 5 & 5 & 0 & 0 \\
+    \texttt{gemini-cli} (Node)      & \mkSbpl\ SBPL, \mkBwrap\ \bwrap{} & 8 / 0 & 8 / 8 & 6 & 2 & 0 \\
+    \texttt{codex} (Rust)           & \mkSbpl\ SBPL, \mkBwrap\ \bwrap{} & 3 / 1 & 3 / 3 & 3 & 0 & 0 \\
+    \texttt{openshell} (Rust)       & \mkLl\ Landlock                   & 3 / 0 & 3 / 3 & 1 & 2 & 0 \\
+    \sandmidrule
+    \rowcolor{SandRowTint}
+    \textbf{Total (\NAutoloopAgents{} compilers)} & \textbf{3 backends} &
+    \textbf{\NAutoloopPositivePolicies{} / \NAutoloopNegControlsTotal{}} &
+    \textbf{\NAutoloopRawCounterexamples{} / \NAutoloopPositivePolicies{}} &
+    \textbf{\NAutoloopHardenedUnsat{}} &
+    \textbf{\NAutoloopRejected{}} &
+    \textbf{\NAutoloopResidual{}} \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:autoloop} summarizes the outcomes by compiler. SandCert
+produces concrete counterexamples for all \NAutoloopRawCounterexamples{}
+vulnerable policies while returning \texttt{UNSAT} on both clean
+controls, yielding zero false alarms. The discovered bugs span both
+compilation defects and dynamic attacks, including unpinned
+\texttt{.git} relocation in \texttt{sandbox-runtime}, cross-platform
+discrepancies and mis-escaped regular expressions in
+\texttt{gemini-cli}, unguarded sibling paths in \texttt{codex}, and
+fail-open Landlock plans in \texttt{openshell}. After monotone
+hardening, \NAutoloopResidual{} bypasses remain:
+\NAutoloopHardenedUnsat{} policies harden to non-vacuous \texttt{UNSAT}
+(keeping ordinary workspace edits permitted), while
+\NAutoloopRejected{} policies are rejected fail-closed where the
+underlying mechanism cannot safely honor the policy, namely an empty or
+absent-target Landlock specification (\texttt{OSH-2}, \texttt{OSH-3}) or
+a missing allow target in Bubblewrap that would widen access onto its
+parent folder.
+
+\paragraph{Ancestor-pinning ablation at $k = 4$.}
+To isolate the effect of ancestor mount pinning (\texttt{H-BWRAP-6}), we
+disable it while keeping every other Bubblewrap hardening pass active
+across \texttt{sandbox-runtime}, \texttt{gemini-cli}, and
+\texttt{codex}. On Algorithm~\ref{alg:synth}'s synthesized workspace
+(where the staging file slot is occupied), iterative deepening returns
+\texttt{UNSAT} for $k \le 3$ and synthesizes the four-step parent swap
+of Figure~\ref{fig:motivation}(a) (\opname{UNLINK}, two \opname{RENAME}
+steps, and \opname{CREATE\_FILE}) on all \NAutoloopKFourUnpinnedSat{}
+Bubblewrap compilers, and all three swaps succeed live on
+Linux~\LinuxRelease{}. Re-enabling \texttt{H-BWRAP-6} closes all
+\NAutoloopKFourPinnedUnsat{} cases symbolically at $k \le 4$ and flips
+every live replay to a kernel refusal (\texttt{EBUSY} or \texttt{EXDEV})
+with zero startup errors. Exploring up to $k = 4$ is thus essential on
+these workspaces to catch unpinned parent-folder swaps.
+
+\subsection{Real-Kernel Grounding and Source-Level Blind Spots (RQ2)}
+\label{sec:eval-live}
+
+Across macOS (\texttt{/usr/bin/sandbox-exec}) and Linux~\LinuxRelease{}
+(\texttt{bwrap} and native Landlock syscalls), SandCert executes all
+\NOssLiveCoreReal{} core real-compiler live replays with
+\NAutoloopStartupBlocks{} startup blocks and \NLiveFalsePositiveRate{}
+replay failures.\evfact{F.method.aud05_strict_ledger}\evfact{F.method.live_macro_naming}\evfact{F.stage3.live_suite_accounting}
+These \NOssLiveCoreReal{} core executions comprise
+\NAutoloopLiveReplays{} automatic-loop runs (all
+\NAutoloopHardenedUnsat{} accepted hardened fixes replayed before and
+after hardening, 2 cross-backend Linux peer pairs,
+\NAutoloopRejected{} raw bypasses for fail-closed rejections, and
+\NAutoloopNegControlsTotal{} clean controls),
+\NAutoloopKFourLiveReplays{} four-step ablation runs (3 before/after
+pairs), and \NOssLiveReplays{} real-repository runs (24 before/after
+pairs across macOS and Linux plus 6 Landlock subtree-split checks).
+All \NAutoloopFlipped/\NAutoloopHardenedUnsat{} accepted automatic-loop
+fixes and \NAutoloopKFourLiveFlipped/\NAutoloopKFourPinnedUnsat{}
+four-step ablation pairs flip from raw bypass to hardened denial, while
+22/24 repository pairs flip cleanly and the 2 Linux peer pairs plus 2
+already-blocking repository pairs stay blocked. Adding our \NLiveCases{}
+baseline and \NLiveSTwoCases{} synthetic Linux runs yields
+\NOssLiveCombined{} live executions across both kernels with zero
+startup blocks or replay
+failures.\evclaim{CL.live.dual_kernel_grand_slam}\evclaim{CL.live_s2_grand_slam}\evfact{F.stage2.linux68_corpus_oracle}
+
+\paragraph{Catching model and compiler bugs through live calibration.}
+Live kernel replay also acts as a two-way diagnostic (echoing SibylFS's
+oracle workflow~\cite{sibylfs-sosp-2015}) that surfaced two issues pure
+symbolic checking missed.\evclaim{CL.gem.closed_loop} First, probing
+macOS APFS with case-variant paths refuted an early hypothesis that
+letter-case changes could evade a path rule. Because APFS resolves
+existing entries to their stored on-disk spelling, we calibrated our
+lookup semantics in Section~\ref{sec:sem-state} accordingly. Second, on
+\texttt{gemini-cli}, macOS replay revealed that a confined command could
+still edit \texttt{.env} after initial hardening. Inspecting the emitted
+Seatbelt profile uncovered \NGemInertLiterals{} double-escaped regular
+expressions (\texttt{\textbackslash\textbackslash.}) matching literal
+backslashes rather than dots. Adding our additive repair pass
+(\texttt{H-SBPL-6}) emitted \NGemRepairedLiterals{} repaired guards
+beside the inert ones, blocking the attack live on macOS while keeping
+benign reads permitted.
+
+\begin{table}[t]
+  \centering
+  \caption{Source-level \texttt{openshell-prover}
+    (\NOssProverBaselineCases{} YAML boundary checks; CLI verdicts
+    \texttt{within\_boundary}, \texttt{exceeds\_boundary},
+    \texttt{unsupported}, \texttt{error}) versus SandCert on three
+    Landlock defects.}
+  \label{tab:prover}
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{4.5pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\ttfamily\raggedright}p{0.44in}
+                      >{\raggedright\arraybackslash}p{1.04in}
+                      >{\raggedright\arraybackslash}p{1.34in}
+                      >{\raggedright\arraybackslash}p{1.15in}
+                      >{\raggedright\arraybackslash}p{0.92in} @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \multicolumn{1}{@{}l}{\textbf{Case}} &
+    \textbf{Policy Pattern} &
+    \textbf{\texttt{openshell-prover} (11 YAML)} &
+    \textbf{Compiled Behavior} &
+    \textbf{SandCert} \\
+    \sandmidrule
+    OSH-1 & \texttt{read\_only} inside \texttt{read\_write} &
+      2 \texttt{within}, 2 \texttt{exceeds}, 2 \texttt{unsupp.} (6) &
+      Additive union leaves subpath writable &
+      \textbf{SAT} $\to$ Hardened \textbf{UNSAT} \\
+    \rowcolor{SandRowTint}
+    OSH-2 & Explicit empty filesystem policy &
+      \sandchip{SandBypassWash}{SandBypass}{1 within (exit \NOssProverOshTwoExit{})}, 1 \texttt{unsupp.} (2) &
+      No Landlock ruleset emitted (open) &
+      \textbf{SAT} $\to$ \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    OSH-3 & Absent future target path &
+      1 \texttt{within}, 1 \texttt{unsupp.}, 1 \texttt{error} (3) &
+      Silently skips missing path at setup &
+      \textbf{SAT} $\to$ \sandchip{SandBypassWash}{SandBypass}{Fail-closed} \\
+    \sandbottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Why source-level verification falls short.}
+Table~\ref{tab:prover} compares SandCert with OpenShell's SMT boundary
+prover~\cite{openshell-2026,openshell-docs-2026} across
+\NOssProverBaselineCases{} YAML checks testing whether a candidate
+policy stays within a restricted boundary (explicitly disclaiming
+runtime-enforcement guarantees). Without running the compiler or
+inspecting disk state, the prover returns mixed \texttt{within},
+\texttt{exceeds}, \texttt{unsupported}, or input-\texttt{error} outcomes
+across our \texttt{OSH-1} and \texttt{OSH-3} cases rather than detecting
+additive union or skipped missing paths. On \texttt{OSH-2}, it returns
+\texttt{within\_boundary} (exit~\NOssProverOshTwoExit{}) for an explicit
+empty filesystem policy against a restricted boundary (and
+\texttt{unsupported} when the filesystem block is omitted), yet the
+unmodified OpenShell compiler emits no Landlock ruleset at all, leaving
+filesystem access unrestricted by Landlock. Because SandCert checks the
+compiled artifact, it catches all three defects, hardens \texttt{OSH-1},
+and rejects \texttt{OSH-2} and \texttt{OSH-3} fail-closed.
+
+\subsection{Real Open-Source Repositories and the Landlock Limit (RQ3)}
+\label{sec:eval-oss}
+
+We collect \NOssRepos{} pinned open-source repositories totaling
+\NOssFiles{} regular files up to depth \NOssMaxDepth{} and derive one
+repository-specific policy per checkout from its scanned sensitive paths
+(\texttt{.env*} files, Git hooks and config, editor tasks, and MCP
+manifests).\evfact{F.stage3.oss_corpus_manifest} Because each repository
+places these files at different nesting depths, the derived policies
+span $\Dsel(P) \in [\NOssDselMin, \NOssDselMax]$ and
+\NOssResidualMin--\NOssResidualMax{} residual states, and all
+\NOssRepos/\NOssRepos{} satisfy $\mathbf{(H1)}$--$\mathbf{(H5)}$ under
+the existential O-2 harness. Compiling all seven compiler-backend
+targets (\NOssCompilerPairs{} repository-target pairs) yields
+\NOssComplete/\NOssValidations{} \texttt{COMPLETE} AST$\leftrightarrow$IR
+lowerings over \NOssProbes{} probes with zero mismatches and zero
+dropped filesystem rules.\evclaim{CL.lowering_translation_validation}\evfact{F.stage2.lowering_eval_sweep}
+
+\begin{table}[t]
+  \centering
+  \caption{Unmodified compiler results across \NOssRepos{} repositories
+    (\NOssFiles{} files; 480 standard-protected files include all
+    \NOssEnvFiles{} \texttt{.env*} files; \NOssBenignFiles{} sampled
+    benign files). B$\to$A denotes before/after single-root hardening.
+    \texttt{.env*} W and Std W count \emph{blocked} writes, Benign W
+    counts \emph{permitted} writes (all rows permit
+    \NOssBenignFiles/\NOssBenignFiles{} benign reads), and all rows pass
+    \texttt{COMPLETE} validation (0 diffs).}
+  \label{tab:oss}
+  \renewcommand{\arraystretch}{1.18}
+  \setlength{\tabcolsep}{4.0pt}
+  \footnotesize
+  \begin{tabular}{@{} >{\raggedright\arraybackslash}p{1.56in}
+                      r r r r r @{}}
+    \sandtoprule
+    \rowcolor{SandHdrTint}
+    \textbf{Compiler / Backend} & \textbf{Rules (B$\to$A)} &
+    \textbf{\texttt{.env*} W} & \textbf{Std W} &
+    \textbf{Benign W} & \textbf{Val.\,(Diff)} \\
+    \sandmidrule
+    \input{data/tab-oss-palette.tex}
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:oss} shows how real repository layouts expose omissions
+in unmodified compilers. More than half of the \texttt{.env*} files
+(\NOssDeepEnvRate{}, or \NOssDeepEnvFiles{} of \NOssEnvFiles{}) sit at
+depth four or deeper across \NOssDeepEnvRepos{} checkouts. On
+\texttt{gemini-cli} (\bwrap{}), its depth-3 startup scan leaves all
+\NOssDeepEnvFiles{} deep \texttt{.env*} files unmasked while the
+remaining 13 stay writable for lack of read-only downgrades. Raw outputs
+from \texttt{sandbox-runtime} (\bwrap{}), \texttt{gemini-cli} (SBPL),
+and \texttt{openshell} (Landlock) likewise expose \texttt{.env*} files
+before hardening. After SandCert hardens these artifacts, every
+compiler-backend pair blocks all protected writes while passing full
+round-trip and idempotence checks.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{figures/fig3-landlock-bound.pdf}
+  \caption{Benign write retention across \NOssBenignFiles{} sampled
+    source files in \NOssRepos{} repositories under hardened plans.
+    (a)~Clean-subtree splitting lifts Landlock retention from
+    \NOssWritesKeptLandlock{} to \NOssLandlockMaxSplitSaved{}
+    (318/\NOssBenignFiles{}). (b)~Decomposition of the
+    \NOssLandlockIrreducibleLost{} (42/\NOssBenignFiles{}) irreducible
+    directory-rule loss (Theorem~\ref{thm:hardening}(b)).}
+  \label{fig:landlock}
+  \Description{Two-panel horizontal bar chart: panel (a) compares
+    Seatbelt (\NOssPreservedSbpl{}), Bubblewrap (\NOssPreservedBwrap{}),
+    and three Landlock strategies (\NOssWritesKeptLandlock{},
+    \NOssLandlockTopSplitSaved{}, and \NOssLandlockMaxSplitSaved{});
+    panel (b) decomposes the 42 lost writes into 37 immediate root
+    siblings and 5 files in deeper .env ancestor directories.}
+\end{figure}
+
+Figure~\ref{fig:landlock} quantifies hardened write usability across
+\NOssBenignFiles{} sampled benign source files. Seatbelt and Bubblewrap
+guard exact target names and preserve \NOssPreservedSbpl{} of benign
+source writes after hardening. In Landlock, single-root zero-growth
+tightening revokes write rights on the workspace root to guard
+root-level absent files, preserving all reads but dropping benign writes
+to \NOssWritesKeptLandlock{}. Splitting clean subdirectories into
+separate writable directory grants recovers
+\NOssLandlockTopSplitSaved{} at the top level and
+\NOssLandlockMaxSplitSaved{} (318/\NOssBenignFiles{}) under maximal
+clean-subtree splitting, requiring $+953$ full-repository directory
+rules across the corpus (of which $+117$ cover the sampled files). Even
+with maximal directory splitting, \NOssLandlockIrreducibleLost{}
+(42/\NOssBenignFiles{}) of benign writes remain unrecoverable under
+directory-level Landlock rules: \NOssLandlockImmediateSiblingLost{} (37
+files) sit directly beside \texttt{.env} or \texttt{.mcp.json} in the
+repository root, and 1.4\% (5 files) sit directly inside ancestor
+folders of deeper \texttt{.env*} files, matching the directory-rule
+bound of Theorem~\ref{thm:hardening}(b).
+
+This asymmetry agrees with our synthetic corpora. In the
+\NHardenPolicies{}-policy static study (\NHardenRows{} rows separating
+\NHardenCorpusExclusions{} pre-existing exclusions from
+\NHardenAddedControls{} added controls), shared-ancestor loss
+concentrates in Landlock (16/44 vs. 0/44 for \bwrap{} and 1/44 for
+Seatbelt) at zero median rule growth. On the
+\NCorpusFullWorkspaces{}-workspace corpus
+(\NCorpusFullEligible/\NCorpusFullWorkspaces{} eligible for
+$\mathbf{(H1)}$--$\mathbf{(H5)}$, with 8 $\mathbf{H1}$ and 7
+$\mathbf{H5}$ exceptions), accepted plans out of \NCorpusFullPlans{}
+compiled plans (excluding \NCorpusFullRejectedPlans{} rejected plans)
+show \NCorpusFullLossLandlock{} Landlock loss vs. \NCorpusFullLossBwrap{}
+for \bwrap{} and \NCorpusFullLossSbpl{} for
+Seatbelt.\evclaim{CL.harden.separated_denominator}\evclaim{CL.corpus200_scale}\evclaim{CL.harden.practical_usability}\evfact{F.method.hardening_study_scope}
+
+\subsection{Scaling and Quotient Efficiency (RQ4)}
+\label{sec:eval-scale}
+
+Figure~\ref{fig:scale} measures SandCert's solver latency against policy
+rule count and directory depth on our full scalability
+sweep.\evclaim{CL.scale.quotient_ablation}\evfact{F.method.rq4_full_sweep}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics{figures/fig4-scalability.pdf}
+  \caption{Z3 solve time by (a)~policy size ($\Dsel(P){=}\NScaleSTwoDsel{}$
+    flat, $<$\,\NScaleSTwoSolveMaxMs{}\,ms) and (b)~directory depth with
+    and without quotient contraction (\NScaleSThreeNodeReduction{} node
+    reduction and
+    \NScaleSThreeRawSpeedup{}--\NScaleSThreeHardenedSpeedup{}$\times$
+    speedup at depth \NScaleSThreeDepthMax{}).}
+  \label{fig:scale}
+  \Description{Two-panel line chart: panel (a) plots Z3 solve time in ms
+    from 5 to \NScaleSTwoRulesMax{} policy rules for Seatbelt,
+    Bubblewrap, and Landlock; panel (b) compares uncontracted versus
+    contracted raw and hardened solve times across directory depths 3 to
+    \NScaleSThreeDepthMax{}.}
+\end{figure}
+
+First, scaling a policy from 5 to \NScaleSTwoRulesMax{} rules
+(Figure~\ref{fig:scale}(a)) leaves the residual automaton depth flat at
+$\Dsel(P) = \NScaleSTwoDsel{}$ because sibling rules widen the automaton
+without lengthening distinguishing path chains. Z3 solve time stays
+below \NScaleSTwoSolveMaxMs{}\,ms across all three backends, and
+monotone hardening completes in at most \NScaleSTwoHardenMaxMs{}\,ms.
+Second, without quotient contraction, deeper directory trees steadily
+slow the solver as more nodes enter the symbolic state
+(Figure~\ref{fig:scale}(b)). Residual contraction collapses a
+depth-\NScaleSThreeDepthMax{} tree to \NScaleSThreeContractedNodes{}
+nodes (an \NScaleSThreeNodeReduction{} reduction), holding contracted
+solve time flat near 1.4\,ms up to depth \NScaleSThreeDepthMax{} and
+achieving a
+\NScaleSThreeRawSpeedup{}--\NScaleSThreeHardenedSpeedup{}$\times$
+speedup at depth \NScaleSThreeDepthMax{} while preserving all
+\NScaleSThreeVerdictRows/\NScaleSThreeRows{} verdicts. Across the
+\NCorpusFullWorkspaces{}-workspace corpus (\NCorpusFullWarmChecks{} warm
+checks), median per-check latency stays at
+\NCorpusFullWarmPFiftyMinMs{}--\NCorpusFullWarmPFiftyMaxMs{}\,ms across
+all three backends.

@@ -1,0 +1,66 @@
+# paper-scaffold/figures/palette.yml
+# SandCert unified visual palette — Palette A · Fjord & Porcelain (locked by owner)
+#
+# Governance:
+# - Ink (#181C20) is for all visible text, axes, and ticks (no grey text).
+# - Three OS sandbox mechanisms use cool maritime pigments in fixed order:
+#   Seatbelt (sbpl) -> Bubblewrap (bwrap) -> Landlock (landlock), paired with
+#   redundant markers (circle / square / triangle) and dash patterns.
+# - Verification / security outcomes use eucalyptus (safe), aubergine (bypass /
+#   irreducible loss), muted brass (caution / intermediate), and cool pewter (neutral).
+# - Never ask a single colored box to carry both mechanism and outcome identity:
+#   mechanism goes on the module rail/row marker, outcome goes on the badge/edge/bar.
+
+palette:
+  # Text ink & cool porcelain/slate structural scale
+  ink:            "#181C20"
+  slate_0:        "#FFFFFF"
+  slate_25:       "#F7F9FB"
+  slate_50:       "#EEF2F5"
+  slate_100:      "#E0E6EB"
+  slate_300:      "#AFBBC5"
+  slate_600:      "#536574"
+
+  # Three OS sandbox mechanisms (Rec.601 Y' = 66 / 104 / 166; min CVD dY' >= 45)
+  sbpl:           "#33416F"  # maritime indigo (Seatbelt / path-based)
+  sbpl_wash:      "#E7E8EE"
+  bwrap:          "#427781"  # deep petrol (Bubblewrap / mount-based)
+  bwrap_wash:     "#E8EFF0"
+  landlock:       "#A99CCE"  # mineral lavender (Landlock / existing-inode)
+  landlock_wash:  "#F5F3F9"
+
+  # Security & verification outcomes (Rec.601 Y' = 61 / 102 / 159 / 200; min CVD dY' >= 34)
+  safe:           "#3D7B69"  # eucalyptus (hardened / UNSAT / preserved)
+  safe_wash:      "#E8EFED"
+  bypass:         "#682646"  # aubergine (bypass / violation / irreducible loss)
+  bypass_wash:    "#EDE5E9"
+  caution:        "#C99C42"  # muted brass (partial split / caution)
+  caution_wash:   "#F9F3E8"
+  neutral_ref:    "#BFCAD2"  # cool pewter (raw / unhardened baseline / control)
+
+  # Grid, booktabs rules, and subtle table tints
+  grid:           "#DCE3E9"
+  rule_outer:     "#394754"
+  rule_inner:     "#9DABB7"
+  tbl_hdr:        "#EAF0F4"
+  tbl_tint:       "#F5F8FA"
+
+# Semantic role bindings for wl_figkit.hue()
+text:             ink
+axis:             ink
+sbpl:             sbpl
+bwrap:            bwrap
+landlock:         landlock
+Seatbelt:         sbpl
+Bubblewrap:       bwrap
+Landlock:         landlock
+safe:             safe
+hardened:         safe
+preserved:        safe
+bypass:           bypass
+violation:        bypass
+irreducible_loss: bypass
+caution:          caution
+partial_split:    caution
+neutral_ref:      neutral_ref
+raw:              neutral_ref

@@ -1,0 +1,173 @@
+% =====================================================================
+%  main.tex -- SandCert (Fudan Graduate Program Analysis Final Paper)
+%  ACM acmsmall single-column non-anonymous course format
+% =====================================================================
+\PassOptionsToPackage{table}{xcolor}
+\documentclass[acmsmall,screen,nonacm]{acmart}
+
+\setcopyright{none}
+\settopmatter{printacmref=false, printfolios=true}
+\citestyle{acmauthoryear}
+
+% ---------------------------------------------------------------------
+%  Packages for clean typography, booktabs tables, and vector figures
+% ---------------------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{pifont}
+\usepackage{fontawesome5}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{newfloat}
+\DeclareFloatingEnvironment[fileext=loa, name=Algorithm, placement=t]{algorithm}
+
+% ---------------------------------------------------------------------
+%  Paper-trail macro bridge (every empirical number via \N... macros)
+% ---------------------------------------------------------------------
+\providecommand{\evclaim}[1]{}
+\providecommand{\evfact}[1]{}
+\input{macros-bridge.tex}
+
+% ---------------------------------------------------------------------
+%  Locked visual palette: Palette A (Fjord & Porcelain, figures/palette.yml)
+% ---------------------------------------------------------------------
+\definecolor{SandInk}{HTML}{181C20}
+\definecolor{SandSlateBg}{HTML}{F7F9FB}
+\definecolor{SandSlateBand}{HTML}{EEF2F5}
+\definecolor{SandBorder}{HTML}{536574}
+\definecolor{SandGrid}{HTML}{DCE3E9}
+\definecolor{SandRuleOuter}{HTML}{394754}
+\definecolor{SandRuleInner}{HTML}{9DABB7}
+\definecolor{SandHdrTint}{HTML}{EAF0F4}
+\definecolor{SandRowTint}{HTML}{F5F8FA}
+
+\definecolor{SandSbpl}{HTML}{33416F}
+\definecolor{SandSbplWash}{HTML}{E7E8EE}
+\definecolor{SandBwrap}{HTML}{427781}
+\definecolor{SandBwrapWash}{HTML}{E8EFF0}
+\definecolor{SandLandlock}{HTML}{A99CCE}
+\definecolor{SandLandlockWash}{HTML}{F5F3F9}
+
+\definecolor{SandSafe}{HTML}{3D7B69}
+\definecolor{SandSafeWash}{HTML}{E8EFED}
+\definecolor{SandBypass}{HTML}{682646}
+\definecolor{SandBypassWash}{HTML}{EDE5E9}
+\definecolor{SandCaution}{HTML}{C99C42}
+\definecolor{SandCautionWash}{HTML}{F9F3E8}
+\definecolor{SandNeutral}{HTML}{BFCAD2}
+
+% Harmonize PDF links & citations with Fjord & Porcelain (acmart screen sets colorlinks)
+\AtBeginDocument{%
+  \hypersetup{%
+    linkcolor=SandSbpl,%
+    citecolor=SandSbpl,%
+    urlcolor=SandBwrap%
+  }%
+}
+
+% Subtle GitHub repository link with Octocat icon on the author line
+\makeatletter
+\patchcmd{\@typeset@author@line}%
+  {\unskip, {\@currentaffiliations}\par}%
+  {\unskip, {\@currentaffiliations}\enspace\textcolor{SandRuleInner}{\textbar}\enspace
+   {\small\normalfont\href{https://github.com/sha7doww/sandbox-verify}%
+     {\textcolor{SandInk}{\faGithub}\;\textcolor{SandBwrap}{\texttt{github.com/sha7doww/sandbox-verify}}}}\par}%
+  {}{\PackageWarning{main}{Failed to patch author line for GitHub badge}}
+\makeatother
+
+% Subtle table helpers & redundant mechanism markers matching Fjord & Porcelain
+\newcommand{\sandtoprule}{\arrayrulecolor{SandRuleOuter}\toprule[0.85pt]}
+\newcommand{\sandmidrule}{\arrayrulecolor{SandRuleInner}\midrule[0.45pt]}
+\newcommand{\sandbottomrule}{\arrayrulecolor{SandRuleOuter}\bottomrule[0.85pt]\arrayrulecolor{black}}
+\newcommand{\sandchip}[3]{\colorbox{#1}{\textcolor{#2}{\footnotesize\sffamily\bfseries #3}}}
+\newcommand{\mkSbpl}{\textcolor{SandSbpl}{\scalebox{0.72}{\ding{108}}}\,}
+\newcommand{\mkBwrap}{\textcolor{SandBwrap}{\scalebox{0.66}{\ding{110}}}\,}
+\newcommand{\mkLl}{\textcolor{SandLandlock}{\scalebox{0.72}{\ding{115}}}\,}
+\newcommand{\opname}[1]{\textup{\texttt{#1}}}
+\newcommand{\atom}[1]{\textup{\textsf{#1}}}
+\newcommand{\tabYes}{\textcolor{SandSafe}{\ding{51}}}
+\newcommand{\tabNo}{\textcolor{SandBypass}{\ding{55}}}
+\newcommand{\tabNa}{\textcolor{SandBorder}{---}}
+\newcommand{\tabOurs}{\textcolor{SandSafe}{\ding{117}}}
+
+% ---------------------------------------------------------------------
+%  Notation shorthands used in later formal sections
+% ---------------------------------------------------------------------
+\newcommand{\Dsel}{D_{\mathrm{sel}}}
+\newcommand{\Nq}{N_{\mathrm{q}}}
+\newcommand{\Permit}{\mathrm{Permit}}
+\newcommand{\sbpl}{Seatbelt}
+\newcommand{\bwrap}{\textup{\texttt{bwrap}}}
+\newcommand{\landlock}{Landlock}
+
+\begin{document}
+
+\title[SandCert: Verifying OS Sandbox Policy Compilers]%
+      {SandCert: Verifying and Hardening OS Sandbox Policy Compilers
+       under Filesystem Mutation}
+
+\author{Shuxiao Xie}
+\authornote{Final paper for the Graduate Program Analysis course, Fudan University.}
+\affiliation{%
+  \institution{Fudan University}
+  \city{Shanghai}
+  \country{China}
+}
+
+\begin{abstract}
+\input{sections/00-abstract.tex}
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+   <concept>
+       <concept_id>10011007.10011006.10011008</concept_id>
+       <concept_desc>Software and its engineering~General programming languages</concept_desc>
+       <concept_significance>500</concept_significance>
+       </concept>
+   <concept>
+       <concept_id>10002978.10003022.10003023</concept_id>
+       <concept_desc>Security and privacy~Software security engineering</concept_desc>
+       <concept_significance>500</concept_significance>
+       </concept>
+   <concept>
+       <concept_id>10003752.10003790.10002990</concept_id>
+       <concept_desc>Theory of computation~Logic and verification</concept_desc>
+       <concept_significance>300</concept_significance>
+       </concept>
+ </ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Software and its engineering~General programming languages}
+\ccsdesc[500]{Security and privacy~Software security engineering}
+\ccsdesc[300]{Theory of computation~Logic and verification}
+
+\keywords{sandbox policy compilers, operational semantics, bounded model
+          checking, small-scope completeness, monotone hardening,
+          filesystem confinement}
+
+\maketitle
+
+\input{sections/01-intro.tex}
+\input{sections/02-motivation.tex}
+\input{sections/03-semantics.tex}
+\input{sections/04-completeness.tex}
+\input{sections/05-system.tex}
+\input{sections/06-evaluation.tex}
+\input{sections/07-threats.tex}
+\input{sections/08-related-work.tex}
+\input{sections/09-conclusion.tex}
+
+\clearpage
+\appendix
+\input{sections/appendix.tex}
+
+\clearpage
+\input{sections/10-data-availability.tex}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
